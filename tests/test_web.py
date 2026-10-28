@@ -528,3 +528,135 @@ def test_explicit_root_overrides_env_var(tmp_path, monkeypatch):
     assert saved.parent == explicit
     assert list_projects(explicit)[0]["slug"] == "pinned"
     assert list_projects() == []
+
+
+# ------------------------------------------------- delete, undo and comparison
+
+def test_deleting_and_undoing_over_http(docs_root):
+    httpd, base = serve(docs_root)
+    try:
+        before = len(get_project("churn-prediction", docs_root)["nodes"])
+        status, body = call(base, "/api/projects/churn-prediction/nodes/exp-002", "DELETE")
+        assert (status, body["removed"]) == (200, "exp-002")
+        assert len(get_project("churn-prediction", docs_root)["nodes"]) == before - 1
+
+        status, _ = call(base, "/api/projects/churn-prediction/undo", "POST", {})
+        assert status == 200
+        assert len(get_project("churn-prediction", docs_root)["nodes"]) == before
+
+        assert call(base, "/api/projects/churn-prediction/nodes/nope", "DELETE")[0] == 404
+
+        # a root with one child can go: that child becomes the new root
+        assert call(base, "/api/projects/churn-prediction/nodes/act-001", "DELETE")[0] == 200
+        assert get_project("churn-prediction", docs_root)["nodes"][0]["parents"] == []
+
+        # but a root with several children is ambiguous, so it is refused
+        call(base, "/api/projects/churn-prediction/undo", "POST", {})
+        call(base, "/api/projects/churn-prediction/nodes", "POST",
+             {"type": "note", "title": "second child", "parents": ["act-001"]})
+        status, body = call(base, "/api/projects/churn-prediction/nodes/act-001", "DELETE")
+        assert (status, "is the root" in body["error"]) == (400, True)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_deleting_a_project_over_http_is_reversible(docs_root):
+    from mlops.store import restore_project, trashed_projects
+
+    httpd, base = serve(docs_root)
+    try:
+        status, body = call(base, "/api/projects/fraud-detection", "DELETE")
+        assert (status, body["deleted"]) == (200, "fraud-detection")
+        assert get_project("fraud-detection", docs_root) is None
+        assert len(trashed_projects(docs_root)) == 1
+        assert call(base, "/api/projects/fraud-detection", "DELETE")[0] == 404
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    restore_project("fraud-detection", docs_root)
+    assert get_project("fraud-detection", docs_root) is not None
+
+
+def test_comparison_endpoint(docs_root):
+    httpd, base = serve(docs_root)
+    try:
+        with urlopen(f"{base}/api/projects/churn-prediction/compare?runs=exp-001,exp-002") as response:
+            report = json.load(response)
+        assert [r["id"] for r in report["runs"]] == ["exp-001", "exp-002"]
+        assert any(m["name"] == "recall" for m in report["metrics"])
+
+        assert call(base, "/api/projects/churn-prediction/compare?runs=exp-001", "GET")[0] == 400
+        assert call(base, "/api/projects/churn-prediction/compare?runs=exp-404,exp-001", "GET")[0] == 404
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+# ----------------------------------------------------------- evaluations API
+
+EVAL_REPORT = {
+    "schema": "doctag-eval/1",
+    "metrics": {"reading": {"cer": {"label": "character error rate", "higher_is_better": False}}},
+    "models": {"base": {"reading": {"cer": 0.5}}, "001": {"reading": {"cer": 0.2}}},
+}
+
+
+def test_importing_and_editing_an_evaluation_over_http(docs_root):
+    httpd, base = serve(docs_root)
+    try:
+        status, body = call(base, "/api/projects/churn-prediction/evaluations", "POST",
+                            {"report": EVAL_REPORT, "name": "bench"})
+        assert status == 200
+        view = body["evaluation"]
+        assert view["id"] == "eval-001"
+        assert [c["key"] for c in view["columns"]] == ["cer"]
+        assert {r["key"]: r["node"] for r in view["rows"]} == {"base": None, "001": "exp-001"}
+
+        # the winner is the lowest, because the report says lower is better
+        winner = next(r["key"] for r in view["rows"] if any(c["best"] for c in r["cells"]))
+        assert winner == "001"
+
+        # add a metric, a model, and a score
+        call(base, "/api/projects/churn-prediction/evaluations/eval-001", "PATCH",
+             {"add_metric": {"key": "throughput", "higher_is_better": True}})
+        call(base, "/api/projects/churn-prediction/evaluations/eval-001", "PATCH",
+             {"add_model": {"key": "002"}})
+        status, body = call(base, "/api/projects/churn-prediction/evaluations/eval-001", "PATCH",
+                            {"model": "002", "metric": "throughput", "value": 12.5})
+        assert status == 200
+        row = next(r for r in body["evaluation"]["rows"] if r["key"] == "002")
+        assert row["cells"][-1]["value"] == 12.5
+
+        # a report is project data, so the node graph is untouched
+        detail = project_detail("churn-prediction", docs_root)
+        assert len(detail["graph"]["nodes"]) == 4
+        assert len(detail["evaluations"]) == 1
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_evaluation_endpoints_validate_and_delete(docs_root):
+    httpd, base = serve(docs_root)
+    try:
+        call(base, "/api/projects/churn-prediction/evaluations", "POST",
+             {"report": EVAL_REPORT, "name": "bench"})
+
+        assert call(base, "/api/projects/churn-prediction/evaluations", "POST", {})[0] == 400
+        assert call(base, "/api/projects/churn-prediction/evaluations", "POST",
+                    {"report": {"metrics": {}, "models": {}}})[0] == 400
+        assert call(base, "/api/projects/churn-prediction/evaluations/eval-001", "PATCH",
+                    {"model": "base", "metric": "cer", "value": "high"})[0] == 400
+        assert call(base, "/api/projects/churn-prediction/evaluations/eval-001", "PATCH",
+                    {"model": "base", "metric": "nope", "value": 1})[0] == 404
+        assert call(base, "/api/projects/churn-prediction/evaluations/eval-404", "PATCH",
+                    {"model": "base", "metric": "cer", "value": 1})[0] == 404
+        assert call(base, "/api/projects/churn-prediction/evaluations/eval-001", "PATCH", {})[0] == 400
+
+        status, body = call(base, "/api/projects/churn-prediction/evaluations/eval-001", "DELETE")
+        assert (status, body["removed"]) == (200, "eval-001")
+        assert project_detail("churn-prediction", docs_root)["evaluations"] == []
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

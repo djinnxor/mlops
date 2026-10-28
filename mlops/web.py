@@ -13,12 +13,13 @@ import binascii
 import ipaddress
 import json
 import mimetypes
+from contextlib import nullcontext
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import threading
 from typing import Any, Callable
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from .nodes import extract_paths
 from .opener import OpenError, open_in_file_manager
@@ -27,13 +28,16 @@ from .store import (
     ROOT_ENV_VAR,
     attachment_path,
     create_project,
+    delete_project,
     get_project,
     list_projects,
     load_project,
+    project_lock,
     project_slug,
     resolve_root,
     store_attachment,
     summarize_project,
+    undo_project,
 )
 from .utils import summarize_metrics
 
@@ -41,7 +45,7 @@ DASHBOARD = Path(__file__).parent / "static" / "dashboard.html"
 # The page is re-read from disk on every request, but this module lives in the
 # running process. Bump this whenever routes change so a dashboard newer than
 # the server can say so instead of failing with a bare "not found".
-API_VERSION = 2
+API_VERSION = 4
 MAX_BODY_BYTES = 256 * 1024
 # The project side note is free text, so give it room without being unbounded.
 MAX_DRAFT_CHARS = 64 * 1024
@@ -80,6 +84,7 @@ def project_detail(slug: str, root: str | Path | None = None) -> dict[str, Any] 
         "document": writer.as_dict(),
         "graph": writer.graph(),
         "metric_summary": metric_summary(writer.experiments),
+        "evaluations": [writer.evaluation_table(report["id"]) for report in writer.evaluations],
         "paths": {
             node["id"]: extract_paths(node.get("summary", ""), node.get("title", ""))
             for node in writer.nodes
@@ -124,6 +129,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             })
         elif path.startswith("/api/attachments/"):
             self._send_attachment(path[len("/api/attachments/"):])
+        elif path.startswith("/api/projects/") and path.endswith("/compare"):
+            self._send_compare(path[len("/api/projects/"):-len("/compare")])
         elif path.startswith("/api/projects/"):
             slug = path[len("/api/projects/"):]
             detail = project_detail(slug, self.root) if "/" not in slug else None
@@ -160,6 +167,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return self._add_node(parts[0], payload)
         if len(parts) == 4 and parts[1] == "nodes" and parts[3] == "attachments":
             return self._add_attachment(parts[0], parts[2], payload)
+        if len(parts) == 2 and parts[1] == "undo":
+            return self._undo(parts[0])
+        if len(parts) == 2 and parts[1] == "evaluations":
+            return self._add_evaluation(parts[0], payload)
         raise ApiError("not found", status=404)
 
     def _route_patch(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -170,12 +181,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return self._edit_action(parts[0], parts[2], payload)
         if len(parts) == 3 and parts[1] == "nodes":
             return self._edit_node(parts[0], parts[2], payload)
+        if len(parts) == 3 and parts[1] == "evaluations":
+            return self._edit_evaluation(parts[0], parts[2], payload)
         raise ApiError("not found", status=404)
 
     def _route_delete(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         parts = self._segments(path)
         if len(parts) == 5 and parts[1] == "nodes" and parts[3] == "attachments":
             return self._remove_attachment(parts[0], parts[2], parts[4])
+        if len(parts) == 3 and parts[1] == "nodes":
+            return self._delete_node(parts[0], parts[2])
+        if len(parts) == 3 and parts[1] == "evaluations":
+            return self._delete_evaluation(parts[0], parts[2])
+        if len(parts) == 1:
+            return self._delete_project(parts[0])
         raise ApiError("not found", status=404)
 
     # ----------------------------------------------------------------- handlers
@@ -215,6 +234,85 @@ class DashboardHandler(BaseHTTPRequestHandler):
             "draft_updated_at": writer.draft_updated_at,
             "objective": writer.objective,
         }
+
+    # ---------------------------------------------------------- evaluations
+
+    def _add_evaluation(self, slug: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Import a benchmark report: the file's own JSON, or a path to it."""
+        writer = self._load(slug)
+        report = payload.get("report")
+        source = payload.get("path")
+        with self._reporting():
+            if isinstance(report, dict):
+                stored = writer.add_evaluation(report, name=payload.get("name"))
+            elif isinstance(source, str) and source.strip():
+                stored = writer.add_evaluation(source.strip(), name=payload.get("name"))
+            else:
+                raise ApiError("send the report as 'report', or a 'path' to its JSON file")
+        writer.save(self.root)
+        return {"evaluation": writer.evaluation_table(stored["id"])}
+
+    def _edit_evaluation(self, slug: str, evaluation: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Set one score, add a model row, or add a metric column."""
+        writer = self._load(slug)
+        with self._reporting():
+            if "model" in payload and "metric" in payload:
+                value = payload.get("value")
+                if value is not None and not isinstance(value, (int, float)):
+                    raise ApiError("value must be a number, or null to clear it")
+                writer.set_evaluation_value(evaluation, str(payload["model"]),
+                                            str(payload["metric"]), value)
+            elif payload.get("add_model"):
+                entry = payload["add_model"]
+                writer.add_evaluation_model(
+                    evaluation, str(entry.get("key", "")), entry.get("label"),
+                    entry.get("node"), entry.get("scores"))
+            elif payload.get("add_metric"):
+                entry = payload["add_metric"]
+                writer.add_evaluation_metric(
+                    evaluation, str(entry.get("key", "")), entry.get("label"),
+                    entry.get("higher_is_better"), str(entry.get("group", "")))
+            elif "link" in payload:
+                report = writer.get_evaluation(evaluation)
+                row = next((r for r in report["rows"] if r["key"] == str(payload.get("model"))), None)
+                if row is None:
+                    raise ApiError(f"'{payload.get('model')}' is not a model here", status=404)
+                target = payload["link"]
+                if target:
+                    writer.get_node(target)
+                row["node"] = target or None
+            else:
+                raise ApiError("nothing to change")
+        writer.save(self.root)
+        return {"evaluation": writer.evaluation_table(evaluation)}
+
+    def _delete_evaluation(self, slug: str, evaluation: str) -> dict[str, Any]:
+        writer = self._load(slug)
+        with self._reporting():
+            removed = writer.delete_evaluation(evaluation)
+        writer.save(self.root)
+        return {"removed": removed["id"], "name": removed["name"], "undoable": True}
+
+    def _delete_node(self, slug: str, node_id: str) -> dict[str, Any]:
+        writer = self._load(slug)
+        with self._reporting():
+            removed = writer.delete_node(node_id)
+        writer.save(self.root)
+        return {"removed": removed["id"], "title": removed["title"], "undoable": True}
+
+    def _delete_project(self, slug: str) -> dict[str, Any]:
+        try:
+            trashed = delete_project(slug, self.root)
+        except KeyError as error:
+            raise ApiError(str(error).strip("\"'"), status=404) from error
+        return {"deleted": slug, "trashed_to": str(trashed), "undoable": True}
+
+    def _undo(self, slug: str) -> dict[str, Any]:
+        try:
+            writer = undo_project(slug, self.root)
+        except LookupError as error:
+            raise ApiError(str(error), status=404) from error
+        return {"slug": slug, "nodes": len(writer.nodes)}
 
     def _add_action(self, slug: str, payload: dict[str, Any]) -> dict[str, Any]:
         writer = self._load(slug)
@@ -399,12 +497,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _path(self) -> str:
         return unquote(urlparse(self.path).path).rstrip("/") or "/"
 
+    def _locked(self) -> Any:
+        """Lock the project this request touches, so no other process can
+        interleave its own load-change-save with ours."""
+        parts = self._segments(self._path())
+        return project_lock(parts[0], self.root) if parts else nullcontext()
+
     def _mutate(self, route: Callable[..., dict[str, Any]], body: bool = True, large: bool = False) -> None:
         try:
             self._check_origin()
             payload = self._read_json(large=large) if body else {}
-            with _WRITE_LOCK:
+            with _WRITE_LOCK, self._locked():
                 result = route(self._path(), payload)
+        except TimeoutError as error:
+            self._send_json({"error": str(error)}, status=409)
         except ApiError as error:
             self._send_json({"error": error.message}, status=error.status)
         else:
@@ -433,6 +539,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             raise ApiError("body must be a JSON object")
         return payload
+
+    def _send_compare(self, slug: str) -> None:
+        wanted = parse_qs(urlparse(self.path).query).get("runs", [""])[0]
+        ids = [part.strip() for part in wanted.split(",") if part.strip()]
+        try:
+            writer = load_project(slug, self.root)
+            self._send_json(writer.compare(ids))
+        except KeyError as error:
+            self._send_json({"error": str(error).strip("\"'")}, status=404)
+        except ValueError as error:
+            self._send_json({"error": str(error)}, status=400)
 
     def _send_attachment(self, tail: str) -> None:
         parts = tail.split("/")

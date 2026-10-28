@@ -8,476 +8,334 @@
   /* ---------------------------------------------------------------- tokens */
   :root {
     color-scheme: light;
-    --bg: #f4f5f9;
-    --bg-wash-1: rgba(99, 91, 255, 0.07);
-    --bg-wash-2: rgba(16, 185, 166, 0.06);
+    --bg: #f6f7f9;
     --panel: #ffffff;
-    --panel-2: #f2f4f8;
-    --panel-3: #e9ecf3;
-    --text: #10121a;
-    --text-soft: #3c4257;
-    --muted: #6b7387;
-    --border: #e3e6ee;
-    --border-strong: #cdd2df;
-    --edge: #a8b0c4;
+    --panel-2: #f2f4f7;
+    --panel-3: #e9ecf1;
+    --text: #14161c;
+    --text-soft: #444b5a;
+    --muted: #707889;
+    --border: #e4e7ee;
+    --border-strong: #cfd4de;
+    --edge: #a9b1c1;
 
-    --accent: #5b53f0;
-    --accent-2: #8b5cf6;
-    --accent-soft: #ecebff;
-    --accent-ring: rgba(91, 83, 240, 0.28);
+    --accent: #4f52e0;
+    --accent-soft: #ececfd;
+    --accent-ring: rgba(79, 82, 224, .25);
 
-    --good: #0f7a52;
-    --good-soft: #dcf5e9;
-    --bad: #c02a20;
-    --bad-soft: #fde7e4;
-    --data: #7c3aed;
-    --data-soft: #f0e9ff;
-    --note: #a35a00;
-    --note-soft: #fdefd9;
-    --exp: #0d7c8f;
-    --exp-soft: #d9f2f6;
+    --good: #17714c;
+    --bad: #b3261e;
+    --data: #6d3fd4;
+    --note: #97590a;
+    --exp: #0b6f80;
 
-    --r-sm: 8px;
-    --r-md: 11px;
-    --r-lg: 16px;
-    --shadow-1: 0 1px 2px rgba(16, 18, 26, .05), 0 1px 3px rgba(16, 18, 26, .04);
-    --shadow-2: 0 4px 10px rgba(16, 18, 26, .07), 0 1px 3px rgba(16, 18, 26, .05);
-    --shadow-3: 0 14px 34px rgba(16, 18, 26, .12), 0 3px 10px rgba(16, 18, 26, .07);
+    --r-sm: 7px;
+    --r-md: 10px;
+    --r-lg: 14px;
+    --shadow-3: 0 14px 34px rgba(16, 18, 26, .13);
     --ease: cubic-bezier(.22, .8, .3, 1);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
-      --bg: #0c0e14;
-      --bg-wash-1: rgba(124, 108, 255, 0.16);
-      --bg-wash-2: rgba(16, 185, 166, 0.10);
-      --panel: #14171f;
-      --panel-2: #1b1f29;
-      --panel-3: #232834;
-      --text: #eef0f6;
-      --text-soft: #c3c8d6;
-      --muted: #8e97ac;
-      --border: #262b37;
-      --border-strong: #363d4d;
-      --edge: #49536b;
+      --bg: #0d0f14;
+      --panel: #15181f;
+      --panel-2: #1c2029;
+      --panel-3: #242934;
+      --text: #eceef3;
+      --text-soft: #c2c7d3;
+      --muted: #8c94a6;
+      --border: #262b35;
+      --border-strong: #363d4a;
+      --edge: #4a5468;
 
-      --accent: #8b83ff;
-      --accent-2: #b98cff;
-      --accent-soft: #23214a;
-      --accent-ring: rgba(139, 131, 255, 0.36);
+      --accent: #8a8cff;
+      --accent-soft: #23234a;
+      --accent-ring: rgba(138, 140, 255, .3);
 
-      --good: #4ade9e;
-      --good-soft: #12332a;
+      --good: #55d79b;
       --bad: #ff9a8f;
-      --bad-soft: #3a1f1d;
-      --data: #c4a6ff;
-      --data-soft: #2a2145;
-      --note: #f0b95f;
-      --note-soft: #3a2c14;
-      --exp: #5fd8e8;
-      --exp-soft: #12333c;
+      --data: #bda4ff;
+      --note: #e5b264;
+      --exp: #5bd3e5;
 
-      --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
-      --shadow-2: 0 6px 16px rgba(0, 0, 0, .45);
       --shadow-3: 0 18px 40px rgba(0, 0, 0, .55);
     }
   }
 
   * { box-sizing: border-box; }
-  /* `display` on a class would otherwise beat the hidden attribute (e.g. .row2). */
   [hidden] { display: none !important; }
-  html { scroll-behavior: smooth; }
   body {
-    margin: 0;
-    min-height: 100vh;
-    background:
-      radial-gradient(1100px 600px at 12% -8%, var(--bg-wash-1), transparent 62%),
-      radial-gradient(900px 520px at 96% 4%, var(--bg-wash-2), transparent 58%),
-      var(--bg);
-    background-attachment: fixed;
-    color: var(--text);
-    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 14.5px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .87em; }
-  a { color: var(--accent); text-underline-offset: 2px; }
-  .num, .stat .value, td { font-variant-numeric: tabular-nums; }
-
-  ::selection { background: var(--accent-ring); }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
+  a { color: var(--accent); }
+  td, .num, .stat .value { font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
   /* ---------------------------------------------------------------- header */
   header {
-    position: sticky; top: 0; z-index: 15;
+    position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    padding: 13px 22px;
-    border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--panel) 78%, transparent);
-    backdrop-filter: saturate(180%) blur(14px);
-    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel);
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .mark {
-    width: 28px; height: 28px; border-radius: 9px; flex: none;
-    display: grid; place-items: center;
-    background: linear-gradient(140deg, var(--accent), var(--accent-2));
-    box-shadow: 0 3px 10px var(--accent-ring);
-  }
-  .mark svg { width: 17px; height: 17px; display: block; }
-  header h1 { font-size: 16px; margin: 0; letter-spacing: -.015em; font-weight: 650; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 640; letter-spacing: -.01em; }
   header .root {
-    color: var(--muted); font-size: 11.5px;
-    font-family: ui-monospace, Menlo, monospace;
-    padding: 3px 9px; border-radius: 999px;
-    background: var(--panel-2); border: 1px solid var(--border);
-    max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--muted); font-size: 11.5px; font-family: ui-monospace, Menlo, monospace;
+    max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   header .spacer { flex: 1; }
 
-  /* --------------------------------------------------------------- controls */
+  #stale {
+    display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+    padding: 10px 20px; font-size: 13px; color: var(--note);
+    background: color-mix(in srgb, var(--note) 12%, var(--panel));
+    border-bottom: 1px solid color-mix(in srgb, var(--note) 30%, transparent);
+  }
+  #stale code { background: var(--panel); padding: 2px 7px; border-radius: 5px; color: var(--text); }
+
+  /* -------------------------------------------------------------- controls */
   button {
-    font: inherit; font-size: 13px; font-weight: 500;
-    padding: 6px 12px; cursor: pointer;
+    font: inherit; font-size: 13px; padding: 6px 11px; cursor: pointer;
     color: var(--text-soft); background: var(--panel);
-    border: 1px solid var(--border-strong); border-radius: 9px;
-    transition: transform .16s var(--ease), border-color .16s var(--ease),
-                box-shadow .16s var(--ease), color .16s var(--ease), background .16s var(--ease);
+    border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+    transition: border-color .15s var(--ease), color .15s var(--ease), background .15s var(--ease);
   }
-  button:hover { color: var(--text); border-color: var(--accent); box-shadow: var(--shadow-1); }
-  button:active { transform: translateY(1px); }
-  button.primary {
-    background: linear-gradient(140deg, var(--accent), var(--accent-2));
-    border-color: transparent; color: #fff; font-weight: 600;
-    box-shadow: 0 2px 8px var(--accent-ring);
-  }
-  button.primary:hover { box-shadow: 0 5px 16px var(--accent-ring); color: #fff; }
-  button.link {
-    background: none; border: none; padding: 3px 6px;
-    color: var(--muted); font-size: 12px; border-radius: 6px;
-  }
-  button.link:hover { color: var(--accent); background: var(--accent-soft); box-shadow: none; }
+  button:hover { color: var(--text); border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 550; }
+  button.primary:hover { color: #fff; filter: brightness(1.08); }
+  button.quiet { background: none; border-color: transparent; color: var(--muted); padding: 5px 8px; }
+  button.quiet:hover { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+  button.danger:hover { color: var(--bad); border-color: var(--bad); }
 
   input[type="text"], input[type="search"], input[type="file"], textarea, select {
-    width: 100%; font: inherit; font-size: 14px; padding: 8px 11px;
+    width: 100%; font: inherit; font-size: 13.5px; padding: 7px 10px;
     color: var(--text); background: var(--panel);
-    border: 1px solid var(--border-strong); border-radius: 10px;
-    transition: border-color .16s var(--ease), box-shadow .16s var(--ease);
+    border: 1px solid var(--border-strong); border-radius: var(--r-sm);
   }
-  textarea { resize: vertical; min-height: 66px; line-height: 1.5; }
-  select[multiple] { min-height: 104px; }
+  textarea { resize: vertical; min-height: 58px; line-height: 1.5; }
+  select[multiple] { min-height: 92px; }
   input:focus, textarea:focus, select:focus {
     outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring);
   }
-  input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
   label {
-    display: block; font-size: 11px; text-transform: uppercase;
-    letter-spacing: .07em; color: var(--muted); margin-bottom: 5px; font-weight: 600;
+    display: block; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: .07em; color: var(--muted); margin-bottom: 4px; font-weight: 600;
   }
-  .field { margin-bottom: 12px; }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  form.inset {
-    background: var(--panel-2); border: 1px solid var(--border);
-    border-radius: var(--r-md); padding: 14px; margin-bottom: 14px;
-    animation: rise .24s var(--ease);
-  }
-  .error { color: var(--bad); font-size: 12.5px; font-weight: 500; }
-  .hint { color: var(--muted); font-size: 12px; }
+  .field { margin-bottom: 11px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .error { color: var(--bad); font-size: 12.5px; }
+  .hint { color: var(--muted); font-size: 11.5px; font-weight: 400; text-transform: none; letter-spacing: 0; }
 
   /* ---------------------------------------------------------------- layout */
-  .layout { display: flex; align-items: flex-start; gap: 20px; padding: 22px; max-width: 1560px; margin: 0 auto; }
-  @media (max-width: 900px) { .layout { flex-direction: column; padding: 16px; } aside { width: 100% !important; position: static !important; } }
+  .shell { display: flex; align-items: flex-start; gap: 16px; padding: 16px 20px; }
+  aside.projects { width: 270px; flex: none; position: sticky; top: 70px; }
+  main { flex: 1; min-width: 0; }
+  aside.detail {
+    width: 25%; min-width: 300px; flex: none;
+    position: sticky; top: 70px; max-height: calc(100vh - 86px); overflow-y: auto;
+  }
+  @media (max-width: 1100px) {
+    .shell { flex-direction: column; }
+    aside.projects, aside.detail { width: 100%; min-width: 0; position: static; max-height: none; }
+  }
 
-  aside { width: 296px; flex: none; position: sticky; top: 74px; }
-  .aside-head { display: flex; gap: 8px; margin-bottom: 12px; }
+  .aside-head { display: flex; gap: 8px; margin-bottom: 10px; }
   .aside-head input { flex: 1; }
   .project {
     position: relative; display: block; width: 100%; text-align: left;
-    margin-bottom: 9px; padding: 12px 13px 12px 15px;
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--r-md); cursor: pointer; box-shadow: var(--shadow-1);
-    overflow: hidden;
+    margin-bottom: 7px; padding: 10px 12px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer;
   }
-  .project::before {
-    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-    background: linear-gradient(var(--accent), var(--accent-2));
-    transform: scaleY(0); transform-origin: center;
-    transition: transform .22s var(--ease);
-  }
-  .project:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); border-color: var(--border-strong); }
-  .project[aria-current="true"] { border-color: var(--accent); background: var(--panel); box-shadow: var(--shadow-2); }
-  .project[aria-current="true"]::before { transform: scaleY(1); }
-  .project .name { font-weight: 640; font-size: 14px; letter-spacing: -.01em; color: var(--text); }
-  .project .objective { color: var(--text-soft); font-size: 12.5px; margin-top: 3px; }
-  .project .meta { color: var(--muted); font-size: 11.5px; margin-top: 8px; }
+  .project:hover { border-color: var(--border-strong); }
+  .project[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .project .name { font-weight: 600; font-size: 13.5px; }
+  .project .objective { color: var(--text-soft); font-size: 12.5px; margin-top: 2px; }
+  .project .meta { color: var(--muted); font-size: 11.5px; margin-top: 6px; }
 
   /* ----------------------------------------------------------------- cards */
-  main { flex: 1; min-width: 0; }
   section.card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--r-lg); padding: 18px 20px; margin-bottom: 18px;
-    box-shadow: var(--shadow-1);
+    border-radius: var(--r-lg); padding: 16px 18px; margin-bottom: 14px;
   }
-  section.card.selected {
-    border-color: var(--accent);
-    box-shadow: var(--shadow-2), 0 0 0 3px var(--accent-ring);
-  }
-  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
   .card-head h2 {
-    flex: 1; margin: 0; font-size: 11.5px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
-    display: flex; align-items: center; gap: 8px;
+    flex: 1; margin: 0; font-size: 11px; font-weight: 650;
+    text-transform: uppercase; letter-spacing: .09em; color: var(--muted);
   }
-  .card-head h2::before {
-    content: ""; width: 6px; height: 6px; border-radius: 2px;
-    background: linear-gradient(140deg, var(--accent), var(--accent-2));
-  }
-  h1.project-title {
-    font-size: 26px; margin: 0 0 5px; letter-spacing: -.028em; font-weight: 680;
-  }
-  .sub { color: var(--muted); font-size: 13px; }
+  h1.project-title { font-size: 22px; margin: 0 0 4px; font-weight: 650; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 12.5px; }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 12px; margin-top: 18px; }
-  .stat {
-    position: relative; overflow: hidden;
-    background: var(--panel-2); border: 1px solid var(--border);
-    border-radius: var(--r-md); padding: 13px 14px;
-    transition: transform .18s var(--ease), box-shadow .18s var(--ease);
-  }
-  .stat::after {
-    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    opacity: .55;
-  }
-  .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
-  .stat .value { font-size: 25px; font-weight: 680; letter-spacing: -.03em; line-height: 1.1; }
-  .stat .label {
-    color: var(--muted); font-size: 10.5px; text-transform: uppercase;
-    letter-spacing: .08em; font-weight: 600; margin-top: 3px;
-  }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { background: var(--panel-2); border-radius: var(--r-md); padding: 11px 13px; }
+  .stat .value { font-size: 21px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+  .stat .label { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; margin-top: 2px; }
 
   /* ---------------------------------------------------------------- tables */
-  .scroll { overflow-x: auto; border-radius: var(--r-md); }
-  .scroll::-webkit-scrollbar { height: 9px; }
-  .scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
   th {
-    color: var(--muted); font-weight: 700; font-size: 10.5px;
-    text-transform: uppercase; letter-spacing: .08em; white-space: nowrap;
-    background: var(--panel-2);
+    color: var(--muted); font-weight: 600; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .07em; white-space: nowrap;
   }
-  th:first-child { border-top-left-radius: var(--r-sm); }
-  th:last-child { border-top-right-radius: var(--r-sm); }
-  tbody tr { transition: background .14s var(--ease); }
   tbody tr:hover { background: var(--panel-2); }
   tbody tr:last-child td { border-bottom: none; }
-  .bar { height: 5px; border-radius: 99px; background: var(--panel-3); overflow: hidden; margin-top: 5px; min-width: 70px; }
-  .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  tr.picked { background: var(--accent-soft); }
+  .best { font-weight: 650; color: var(--good); }
+  /* A cell's standing within its column, in that metric's own direction. */
+  .evalbar { height: 3px; border-radius: 99px; background: var(--panel-3); overflow: hidden; margin-top: 4px; }
+  .evalbar > i { display: block; height: 100%; background: var(--accent); opacity: .6; }
+  td.cell.best .evalbar > i { background: var(--good); opacity: .85; }
+  td.cell { cursor: cell; white-space: nowrap; min-width: 92px; }
+  td.cell:hover { outline: 1px solid var(--accent); outline-offset: -1px; }
+  th.group { text-align: left; border-bottom-color: transparent; color: var(--text-soft); }
 
-  /* ----------------------------------------------------------- chips/badges */
+  /* ------------------------------------------------------------ small bits */
   .chip {
-    display: inline-block; margin: 0 5px 5px 0; padding: 3px 9px; border-radius: 999px;
-    background: var(--accent-soft); color: var(--text); font-size: 12px;
-    border: 1px solid transparent;
+    display: inline-block; margin: 0 4px 4px 0; padding: 2px 8px;
+    border-radius: var(--r-sm); background: var(--panel-2);
+    color: var(--text-soft); font-size: 12px; border: 1px solid var(--border);
   }
-  .chip.plain { background: var(--panel-2); color: var(--text-soft); border-color: var(--border); }
-  button.chip { cursor: pointer; transition: transform .15s var(--ease), border-color .15s var(--ease), box-shadow .15s var(--ease); }
-  button.chip:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow-1); }
+  button.chip { cursor: pointer; }
+  button.chip:hover { border-color: var(--accent); color: var(--accent); }
   button.chip.path, span.chip.path {
-    background: var(--note-soft); color: var(--note); border-color: color-mix(in srgb, var(--note) 30%, transparent);
-    font-family: ui-monospace, Menlo, monospace; font-size: 11.5px;
+    font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--note);
+    max-width: 100%; text-align: left; white-space: normal; word-break: break-all;
   }
-  .badge {
-    display: inline-block; padding: 2px 9px; border-radius: 999px;
-    font-size: 11px; font-weight: 650; letter-spacing: .02em;
-    border: 1px solid transparent;
-  }
-  .badge.completed { background: var(--good-soft); color: var(--good); border-color: color-mix(in srgb, var(--good) 26%, transparent); }
-  .badge.failed { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 26%, transparent); }
-  .badge.running { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-ring); }
-  .badge.evaluation { background: var(--note-soft); color: var(--note); border-color: color-mix(in srgb, var(--note) 26%, transparent); }
-  .badge.training, .badge.finetune { background: var(--exp-soft); color: var(--exp); border-color: color-mix(in srgb, var(--exp) 26%, transparent); }
+  .state { font-size: 12px; font-weight: 600; }
+  .state.completed { color: var(--good); }
+  .state.failed { color: var(--bad); }
+  .state.running { color: var(--accent); }
 
-  /* ------------------------------------------------------------------ tree
-     Every colour here is set through CSS, never through an SVG presentation
-     attribute: `stroke="var(--x)"` is not honoured by every browser, which
-     leaves the connecting lines unpainted. */
-  .tree svg { display: block; overflow: visible; }
-  .tree .node { cursor: pointer; transition: opacity .25s var(--ease); }
-  .tree .node .card-shape { transition: filter .18s var(--ease), stroke-width .18s var(--ease); }
-  .tree .node:hover .card-shape { stroke-width: 2; filter: url(#lift); }
-  .tree .node.dim { opacity: .22; }
-
-  /* non-scaling-stroke keeps lines a real pixel wide when a wide tree is
-     scaled down to fit the card, instead of thinning away to nothing. */
-  .tree .sticky { cursor: pointer; }
-  .tree .sticky rect {
-    fill: var(--note-soft); stroke: var(--note); stroke-width: 1.2;
-    transition: stroke-width .18s var(--ease), filter .18s var(--ease);
+  /* ------------------------------------------------------------------ tree */
+  .tree svg { display: block; overflow: visible; margin: 0 auto; }
+  .tree .node { cursor: pointer; }
+  .tree .node.dim { opacity: .25; }
+  .tree .card-shape {
+    fill: var(--panel); stroke: var(--border-strong); stroke-width: 1.1;
+    transition: stroke .15s var(--ease), stroke-width .15s var(--ease);
   }
-  .tree .sticky:hover rect { stroke-width: 2.2; filter: url(#lift); }
-  .tree .sticky .dot { fill: var(--note); stroke: var(--panel); stroke-width: 2; }
-  form.sticky-note {
-    background: var(--note-soft);
-    border-color: color-mix(in srgb, var(--note) 34%, transparent);
-  }
-  form.sticky-note textarea {
-    background: var(--panel); min-height: 150px;
-    font: inherit; font-size: 14px; line-height: 1.6;
-  }
+  .tree .node:hover .card-shape { stroke: var(--accent); }
+  .tree .sel .card-shape { stroke: var(--accent); stroke-width: 2.2; }
+  .tree .t-title { fill: var(--text); }
+  .tree .t-detail, .tree .t-id { fill: var(--muted); }
+  .tree .type-bar { fill: var(--accent); }
+  .tree .t-note .type-bar { fill: var(--note); }
+  .tree .t-dataset .type-bar { fill: var(--data); }
+  .tree .t-experiment .type-bar { fill: var(--exp); }
+  .tree .t-artifact .type-bar { fill: var(--good); }
 
   .tree .edge {
-    stroke: var(--edge); stroke-width: 1.8; fill: none;
-    stroke-linecap: round; stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
-    transition: stroke .18s var(--ease), stroke-width .18s var(--ease), opacity .18s var(--ease);
+    stroke: var(--edge); stroke-width: 1.6; fill: none;
+    stroke-linecap: round; vector-effect: non-scaling-stroke;
+    transition: stroke .15s var(--ease), stroke-width .15s var(--ease), opacity .15s var(--ease);
   }
-  /* An edge crossing several rows is real but secondary: let the local
-     structure read first, and bring it forward on hover or selection. */
-  .tree .edge.far { stroke-width: 1.4; opacity: .55; }
-  .tree .edge.on { stroke: var(--accent); stroke-width: 2.6; opacity: 1; }
-  .tree .edge.off { opacity: .2; }
-  .tree .edge-hit {
-    stroke: transparent; stroke-width: 14; fill: none;
-    vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: crosshair;
-  }
-  .tree .edge-group:hover .edge { stroke: var(--accent); stroke-width: 2.8; opacity: 1; }
-  .tree marker#arrow path { fill: var(--edge); }
-  .tree marker#arrow-on path { fill: var(--accent); }
+  .tree .edge.far { stroke-width: 1.2; opacity: .5; }
+  .tree .edge.on { stroke: var(--accent); stroke-width: 2.3; opacity: 1; }
+  .tree .edge.off { opacity: .18; }
+  .tree .edge-hit { stroke: transparent; stroke-width: 14; fill: none; vector-effect: non-scaling-stroke; pointer-events: stroke; }
+  .tree .edge-group:hover .edge { stroke: var(--accent); stroke-width: 2.4; opacity: 1; }
 
-  .tree .card-shape { fill: var(--panel); stroke: var(--border-strong); stroke-width: 1.2; }
-  .tree .sel .card-shape { stroke: var(--accent); stroke-width: 2.4; }
-  .tree .t-title { fill: var(--text); }
-  .tree .t-detail { fill: var(--muted); }
-  .tree .type-bar, .tree .t-id { fill: var(--accent); }
-  .tree .t-note .type-bar, .tree .t-note .t-id { fill: var(--note); }
-  .tree .t-dataset .type-bar, .tree .t-dataset .t-id { fill: var(--data); }
-  .tree .t-experiment .type-bar, .tree .t-experiment .t-id { fill: var(--exp); }
-  .tree .t-artifact .type-bar, .tree .t-artifact .t-id { fill: var(--good); }
-  .tree .t-action.sel .card-shape { fill: var(--accent-soft); }
-  .tree .t-note.sel .card-shape { fill: var(--note-soft); }
-  .tree .t-dataset.sel .card-shape { fill: var(--data-soft); }
-  .tree .t-experiment.sel .card-shape { fill: var(--exp-soft); }
-  .tree .t-artifact.sel .card-shape { fill: var(--good-soft); }
-  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; font-size: 12px; color: var(--muted); }
-  .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .legend span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; }
+  .tree .sticky { cursor: pointer; }
+  .tree .sticky rect { fill: color-mix(in srgb, var(--note) 15%, var(--panel)); stroke: var(--note); stroke-width: 1.1; }
+  .tree .sticky:hover rect { stroke-width: 2; }
+  .tree .sticky .dot { fill: var(--note); }
+  .tree .sticky text { fill: var(--note); font-weight: 600; }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; font-size: 11.5px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend span::before { content: ""; width: 7px; height: 7px; border-radius: 2px; }
   .legend .l-action::before { background: var(--accent); }
   .legend .l-note::before { background: var(--note); }
   .legend .l-dataset::before { background: var(--data); }
   .legend .l-experiment::before { background: var(--exp); }
   .legend .l-artifact::before { background: var(--good); }
 
-  /* ----------------------------------------------------------- attachments */
-  .attachments { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
-  .attachment {
-    border: 1px solid var(--border); border-radius: var(--r-md); padding: 9px; width: 172px;
-    background: var(--panel-2); font-size: 12px;
-    transition: transform .18s var(--ease), box-shadow .18s var(--ease), border-color .18s var(--ease);
-  }
-  .attachment:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); border-color: var(--border-strong); }
-  .attachment img {
-    width: 100%; height: 96px; object-fit: cover; border-radius: var(--r-sm);
-    background: var(--panel); border: 1px solid var(--border);
-  }
-  .attachment .name { margin-top: 8px; word-break: break-word; font-weight: 550; color: var(--text); }
-  .attachment .kind { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
-  .attachment .drop {
-    font-size: 34px; text-align: center; line-height: 96px; border-radius: var(--r-sm);
-    background: var(--panel); border: 1px solid var(--border);
-  }
+  /* --------------------------------------------------------- detail panel */
+  .detail h3 { font-size: 16px; margin: 0 0 3px; font-weight: 640; letter-spacing: -.01em; }
+  .detail .block { margin-top: 12px; }
+  .detail .block > .label { margin-bottom: 5px; }
+  .kv { font-size: 12.5px; }
+  .kv div { padding: 2px 0; word-break: break-word; }
+  .kv b { font-weight: 600; color: var(--text-soft); }
 
-  /* -------------------------------------------------------------- timeline */
-  .timeline { list-style: none; margin: 10px 0 0; padding: 0; }
-  .timeline li { padding: 10px 0 10px 16px; border-left: 2px solid var(--border); position: relative; }
-  .timeline li::before {
-    content: ""; position: absolute; left: -5px; top: 17px;
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--accent); box-shadow: 0 0 0 3px var(--panel);
-  }
-  .checklist { margin: 6px 0 12px; padding-left: 18px; color: var(--text-soft); font-size: 13.5px; }
-  .checklist li { margin-bottom: 3px; }
-  .empty { color: var(--muted); font-size: 13.5px; }
-  .placeholder { text-align: center; padding: 54px 22px; }
+  .artifacts { white-space: nowrap; }
+  .artifacts .chip { margin-right: 4px; }
+  .attachments { display: flex; flex-wrap: wrap; gap: 8px; }
+  .attachment { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 7px; width: 100%; background: var(--panel-2); font-size: 12px; }
+  .attachment img { width: 100%; height: 84px; object-fit: cover; border-radius: 5px; background: var(--panel); }
+  .attachment .name { margin-top: 5px; word-break: break-word; }
+  .attachment .kind { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; }
+
+  .timeline { list-style: none; margin: 8px 0 0; padding: 0; }
+  .timeline li { padding: 7px 0 7px 13px; border-left: 2px solid var(--border); font-size: 12.5px; }
+  .checklist { margin: 4px 0 10px; padding-left: 18px; color: var(--text-soft); font-size: 13px; }
+  .empty { color: var(--muted); font-size: 13px; }
+  .placeholder { text-align: center; padding: 44px 20px; }
   .placeholder pre {
-    display: inline-block; text-align: left; background: var(--panel-2);
-    border: 1px solid var(--border);
-    padding: 14px 16px; border-radius: var(--r-md); font-size: 12.5px;
-    overflow-x: auto; max-width: 100%; line-height: 1.6;
+    display: inline-block; text-align: left; background: var(--panel-2); border: 1px solid var(--border);
+    padding: 12px 14px; border-radius: var(--r-md); font-size: 12px; overflow-x: auto; max-width: 100%;
   }
-
-  /* ----------------------------------------------------------------- toast */
-  #stale {
-    display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
-    margin: 0; padding: 11px 22px; font-size: 13px;
-    background: var(--note-soft); color: var(--note);
-    border-bottom: 1px solid color-mix(in srgb, var(--note) 34%, transparent);
-  }
-  #stale code { background: var(--panel); padding: 2px 7px; border-radius: 6px; color: var(--text); }
+  form.inset { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; margin-bottom: 12px; }
+  form.sticky-note { background: color-mix(in srgb, var(--note) 10%, var(--panel)); border-color: color-mix(in srgb, var(--note) 28%, transparent); }
 
   #toast {
-    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
-    background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px;
-    padding: 11px 17px; font-size: 13px; font-weight: 500;
-    box-shadow: var(--shadow-3); z-index: 30;
-    animation: toast-in .3s var(--ease);
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-md);
+    padding: 10px 16px; font-size: 13px; box-shadow: var(--shadow-3); z-index: 40;
+    display: flex; gap: 12px; align-items: center;
   }
-
-  /* ---------------------------------------------------------------- motion */
-  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">
-    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none">
-      <path d="M12 6.5v4.2M12 10.7 6.8 16M12 10.7 17.2 16" stroke="#fff" stroke-width="1.7" stroke-linecap="round"></path>
-      <circle cx="12" cy="4.6" r="2.5" fill="#fff"></circle>
-      <circle cx="6.2" cy="18" r="2.5" fill="#fff"></circle>
-      <circle cx="17.8" cy="18" r="2.5" fill="#fff"></circle>
-    </svg></span><h1>MLOps Tracker</h1></div>
+  <h1>MLOps Tracker</h1>
   <span class="root" id="root-label" title="documents folder"></span>
   <span class="spacer"></span>
-  <button id="refresh">↻ Refresh</button>
+  <button id="refresh" class="quiet">Refresh</button>
 </header>
-
 <div id="stale" hidden></div>
 
-<div class="layout">
-  <aside>
+<div class="shell">
+  <aside class="projects">
     <div class="aside-head">
       <input type="search" id="filter" placeholder="Filter projects..." autocomplete="off">
-      <button id="new-project" class="primary" title="Create a project">+ New</button>
+      <button id="new-project" class="primary">New</button>
     </div>
     <div id="new-project-form"></div>
     <div id="project-list"></div>
   </aside>
   <main id="detail"></main>
+  <aside class="detail" id="panel" hidden></aside>
 </div>
 
 <script>
 const state = {
   projects: [], slug: null, filter: "", detail: null,
-  selected: null,       // node id whose detail panel is open
-  form: null,           // {mode: "child"|"edit"|"attach", nodeId}
-  draftOpen: false,     // the project's side note panel
+  selected: null,          // node id shown in the right-hand panel
+  mode: "view",            // view | edit | child | attach
+  draftOpen: false,
+  compare: [],             // experiment ids ticked for comparison
+  comparison: null,
+  evalCell: null,          // {report, model, metric} being typed into
+  evalForm: null,          // {report, kind: "model" | "metric"}
   canOpenPaths: false,
 };
 
+const NEEDS_API = 4;
 const NODE_TYPES = ["action", "note", "dataset", "experiment", "artifact"];
 const SPLITS = ["raw", "train", "validation", "test", "features", "other"];
 const MODES = ["evaluation", "training", "finetune"];
 const STATUSES = ["running", "completed", "failed"];
 const ARTIFACT_KINDS = ["model", "export", "report", "deployment"];
-// Routes this page needs. If the running server reports less, it is stale.
-const NEEDS_API = 2;
 const PRIMARY_METRICS = ["cer", "wer", "pr_auc", "roc_auc", "auc", "ndcg", "f1", "accuracy", "recall", "precision"];
+const LOWER_IS_BETTER = ["loss", "error", "err", "cer", "wer", "mae", "mse", "rmse", "mape",
+                         "perplexity", "ppl", "regret", "latency", "drift", "dist", "distance"];
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -494,16 +352,20 @@ async function api(path, method = "GET", body) {
 }
 
 let toastTimer = null;
-function toast(message) {
-  let box = document.getElementById("toast");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "toast";
-    document.body.appendChild(box);
+function toast(message, action) {
+  document.getElementById("toast")?.remove();
+  const box = document.createElement("div");
+  box.id = "toast";
+  box.innerHTML = `<span>${esc(message)}</span>`;
+  if (action) {
+    const button = document.createElement("button");
+    button.textContent = action.label;
+    button.onclick = () => { box.remove(); action.run(); };
+    box.appendChild(button);
   }
-  box.textContent = message;
+  document.body.appendChild(box);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.remove(), 4000);
+  toastTimer = setTimeout(() => box.remove(), action ? 9000 : 4000);
 }
 
 function when(iso) {
@@ -511,32 +373,28 @@ function when(iso) {
   const date = new Date(iso);
   return isNaN(date) ? iso : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
-
 function ago(iso) {
-  if (!iso) return "no activity";
+  if (!iso) return "never";
   const date = new Date(iso);
   if (isNaN(date)) return iso;
   const seconds = (Date.now() - date.getTime()) / 1000;
-  const steps = [[31536000, "y"], [2592000, "mo"], [604800, "w"], [86400, "d"], [3600, "h"], [60, "m"]];
-  for (const [size, unit] of steps) {
+  for (const [size, unit] of [[31536000, "y"], [2592000, "mo"], [604800, "w"], [86400, "d"], [3600, "h"], [60, "m"]]) {
     if (seconds >= size) return `${Math.floor(seconds / size)}${unit} ago`;
   }
   return "just now";
 }
-
 function num(value) {
   if (typeof value === "number") {
     if (Number.isInteger(value)) return value;
-    // toFixed(4) would render a 2e-5 learning rate as 0, so keep small
-    // magnitudes on significant figures instead of decimal places.
     if (Math.abs(value) < 0.001) return Number(value.toPrecision(3));
     return Number(value.toFixed(4));
   }
   if (value && typeof value === "object") return JSON.stringify(value);
   return value;
 }
-
 const clip = (text, max) => (String(text).length > max ? String(text).slice(0, max - 1) + "…" : String(text));
+const lowerIsBetter = (name) =>
+  name.toLowerCase().split(/[^a-z0-9]+/).some((token) => LOWER_IS_BETTER.includes(token));
 
 function refLink(ref) {
   const safe = esc(ref);
@@ -544,18 +402,12 @@ function refLink(ref) {
     ? `<a class="mono" href="${safe}" target="_blank" rel="noreferrer noopener">${safe}</a>`
     : `<span class="mono">${safe}</span>`;
 }
-
-function pairs(object, plain) {
+function pairs(object) {
   const entries = Object.entries(object || {});
-  if (!entries.length) return '<span class="empty">-</span>';
-  return entries
-    .map(([key, value]) => `<span class="chip${plain ? " plain" : ""}">${esc(key)}: ${esc(num(value))}</span>`)
-    .join("");
+  if (!entries.length) return '<span class="empty">—</span>';
+  return entries.map(([key, value]) => `<span class="chip">${esc(key)}: ${esc(num(value))}</span>`).join("");
 }
-
 function parsePairs(text) {
-  // One "key = value" per line. Values are read as JSON where they parse, so
-  // true/false/null/numbers keep their type and everything else is a string.
   const out = {};
   String(text || "").split("\n").forEach((line) => {
     const index = line.indexOf("=");
@@ -567,31 +419,19 @@ function parsePairs(text) {
   });
   return out;
 }
-
 function renderPairs(object) {
-  // Inverse of parsePairs. A string that would parse as something else is
-  // quoted so the round-trip cannot silently change its type.
   return Object.entries(object || {}).map(([key, value]) => {
     let text;
     if (typeof value === "string") {
       try { JSON.parse(value); text = JSON.stringify(value); } catch { text = value; }
-    } else {
-      text = JSON.stringify(value);
-    }
+    } else { text = JSON.stringify(value); }
     return `${key} = ${text}`;
   }).join("\n");
 }
 
-function nodeById(id) {
-  return (state.detail?.document.nodes || []).find((node) => node.id === id) || null;
-}
-
-function nodeLabel(node) {
-  if (!node) return "";
-  if (node.type === "dataset") return `${node.title} v${node.data.version}`;
-  return node.title;
-}
-
+const nodes = () => state.detail?.document.nodes || [];
+const nodeById = (id) => nodes().find((node) => node.id === id) || null;
+const nodeLabel = (node) => !node ? "" : node.type === "dataset" ? `${node.title} v${node.data.version}` : node.title;
 function typeDetail(node) {
   if (node.type === "dataset") return `v${node.data.version} · ${node.data.split}`;
   if (node.type === "experiment") return `${node.data.mode} · ${node.data.status}`;
@@ -599,32 +439,37 @@ function typeDetail(node) {
   if (node.type === "action") return node.data.category || "action";
   return node.summary || "note";
 }
+function ancestorIds(id) {
+  const found = new Set();
+  const queue = [...(nodeById(id)?.parents || [])];
+  while (queue.length) {
+    const current = queue.pop();
+    if (found.has(current)) continue;
+    found.add(current);
+    queue.push(...(nodeById(current)?.parents || []));
+  }
+  return found;
+}
+const childIds = (id) => nodes().filter((n) => (n.parents || []).includes(id)).map((n) => n.id);
 
 /* ------------------------------------------------------------------ sidebar */
 
 function renderList() {
   const needle = state.filter.trim().toLowerCase();
-  const matches = state.projects.filter((project) =>
-    !needle ||
-    project.project_name.toLowerCase().includes(needle) ||
-    (project.objective || "").toLowerCase().includes(needle));
-
+  const matches = state.projects.filter((p) =>
+    !needle || p.project_name.toLowerCase().includes(needle) || (p.objective || "").toLowerCase().includes(needle));
   const list = document.getElementById("project-list");
   if (!matches.length) {
-    list.innerHTML = `<p class="empty">${state.projects.length ? "No project matches that filter." : "No projects yet — create one above."}</p>`;
+    list.innerHTML = `<p class="empty">${state.projects.length ? "No project matches." : "No projects yet."}</p>`;
     return;
   }
-  list.innerHTML = matches.map((project) => `
-    <button class="project" data-slug="${esc(project.slug)}" aria-current="${project.slug === state.slug}">
-      <div class="name">${esc(project.project_name)}</div>
-      ${project.objective ? `<div class="objective">${esc(project.objective)}</div>` : ""}
-      <div class="meta">
-        ${project.counts.nodes} nodes &middot; ${project.counts.experiment} experiments
-        &middot; ${project.counts.dataset} datasets &middot; ${esc(ago(project.last_activity))}
-      </div>
+  list.innerHTML = matches.map((p) => `
+    <button class="project" data-slug="${esc(p.slug)}" aria-current="${p.slug === state.slug}">
+      <div class="name">${esc(p.project_name)}</div>
+      ${p.objective ? `<div class="objective">${esc(p.objective)}</div>` : ""}
+      <div class="meta">${p.counts.nodes} nodes · ${p.counts.experiment} experiments · ${esc(ago(p.last_activity))}</div>
     </button>`).join("");
-
-  list.querySelectorAll(".project").forEach((node) => {
+  list.querySelectorAll("[data-slug]").forEach((node) => {
     node.onclick = () => { location.hash = node.dataset.slug; };
   });
 }
@@ -634,14 +479,10 @@ function renderNewProjectForm(open, error) {
   if (!open) { host.innerHTML = ""; return; }
   host.innerHTML = `
     <form class="inset" id="create-form">
-      <div class="field">
-        <label for="np-name">Project name</label>
-        <input type="text" id="np-name" required autocomplete="off" placeholder="granite-docling">
-      </div>
-      <div class="field">
-        <label for="np-objective">Objective</label>
-        <input type="text" id="np-objective" autocomplete="off" placeholder="cut CER below 0.08">
-      </div>
+      <div class="field"><label for="np-name">Project name</label>
+        <input type="text" id="np-name" required autocomplete="off" placeholder="granite-docling"></div>
+      <div class="field"><label for="np-objective">Objective</label>
+        <input type="text" id="np-objective" autocomplete="off"></div>
       <div class="form-actions">
         <button type="submit" class="primary">Create</button>
         <button type="button" id="np-cancel">Cancel</button>
@@ -655,88 +496,24 @@ function renderNewProjectForm(open, error) {
     event.preventDefault();
     try {
       const created = await api("api/projects", "POST", {
-        project_name: name.value,
-        objective: document.getElementById("np-objective").value,
-      });
+        project_name: name.value, objective: document.getElementById("np-objective").value });
       renderNewProjectForm(false);
       await load();
       location.hash = created.slug;
-    } catch (failure) {
-      renderNewProjectForm(true, failure.message);
-      document.getElementById("np-name").value = name.value;
-    }
+    } catch (failure) { renderNewProjectForm(true, failure.message); }
   };
 }
 
-/* ------------------------------------------------------------------- detail */
+/* ------------------------------------------------------------------- tree */
 
-function renderPlaceholder() {
-  document.getElementById("detail").innerHTML = state.projects.length
-    ? `<section class="card placeholder"><p class="empty">Select a project to see its tree.</p></section>`
-    : `<section class="card placeholder">
-         <p class="empty">Create a project with <strong>+ New</strong>, or start one from Python:</p>
-         <pre>from mlops import MLOpsWriter
-
-writer = MLOpsWriter("granite-docling", objective="cut CER below 0.08")
-root = writer.add_action("kickoff", "scope the fine-tune")
-base = writer.add_experiment("granite-docling-258M", parents=root["id"],
-                             mode="evaluation", metrics={"cer": 0.19})
-writer.save()</pre>
-       </section>`;
-}
-
-function headlineMetric(metricSummary) {
-  // "support" is a row count, not a score, so it never headlines the project.
-  const names = Object.keys(metricSummary).filter((name) => !/support$/i.test(name));
-  if (!names.length) return null;
-  // Progress counters a trainer logs beside real results: how far the run got,
-  // not how well it did. "Best epoch 10" tells you nothing.
-  // Matched as whole names, not word tokens: splitting on "_" would turn
-  // grad_norm into "grad" + "norm" and miss it.
-  const COUNTER = /(^|[^a-z])(epochs?|steps?|global_step|grad_norm|learning_rate|lr|flos)([^a-z]|$)/;
-  const rank = (name) => {
-    const lower = name.toLowerCase();
-    const index = PRIMARY_METRICS.findIndex((known) => lower.includes(known));
-    if (index >= 0) return index;
-    if (COUNTER.test(lower)) return PRIMARY_METRICS.length + 2;
-    // A raw loss headlines a project only when nothing better was recorded.
-    return /(^|[^a-z])loss([^a-z]|$)/.test(lower) ? PRIMARY_METRICS.length + 1 : PRIMARY_METRICS.length;
-  };
-  const chosen = names.slice().sort((a, b) => rank(a) - rank(b))[0];
-  return [chosen, metricSummary[chosen]];
-}
-
-function overview(summary, metricSummary) {
-  const best = headlineMetric(metricSummary);
-  return `
-  <section class="card">
-    <h1 class="project-title">${esc(summary.project_name)}</h1>
-    <div class="sub">${summary.objective ? esc(summary.objective) : "No objective recorded"}</div>
-    <div class="sub">Created ${esc(when(summary.created_at))} &middot; last activity ${esc(ago(summary.last_activity))}</div>
-    <div class="stats">
-      <div class="stat"><div class="value">${summary.counts.nodes}</div><div class="label">Nodes</div></div>
-      <div class="stat"><div class="value">${summary.counts.experiment}</div><div class="label">Experiments</div></div>
-      <div class="stat"><div class="value">${summary.counts.dataset}</div><div class="label">Dataset versions</div></div>
-      <div class="stat"><div class="value">${summary.counts.artifact}</div><div class="label">Artifacts</div></div>
-      <div class="stat"><div class="value">${best ? esc(num(best[1].best)) : "-"}</div><div class="label">${best ? esc("best " + best[0]) : "Best metric"}</div></div>
-    </div>
-  </section>`;
-}
-
-/* --------------------------------------------------------------- the tree */
-
-const TYPE_ICON = {
-  action: "🎯", note: "📝", dataset: "🗃️", experiment: "🧪", artifact: "📦",
-};
-
-function layout(nodes, depths, edges) {
-  // A layered (Sugiyama-style) pass: edges that span more than one row get
-  // dummy waypoints so they travel down their own lane instead of cutting
-  // through the boxes in between, and rows are ordered to reduce crossings.
-  const W = 214, H = 70, LANE = 18, GAP_X = 26, GAP_Y = 62, PAD = 18;
+function layout(list, depths, edges) {
+  // Layered layout. Every node has one inlet at the top-middle and one outlet
+  // at the bottom-middle, so branches all leave from a single point; an edge
+  // spanning more than one row travels down a reserved lane rather than over
+  // the boxes in between.
+  const W = 200, H = 64, LANE = 16, GAP_X = 26, GAP_Y = 58, PAD = 16;
   const rankOf = (id) => depths[id] || 0;
 
-  // --- 1. rows, with a chain of dummies for every long edge ------------------
   const rows = [];
   const item = new Map();
   const add = (rank, entry) => {
@@ -744,33 +521,28 @@ function layout(nodes, depths, edges) {
     item.set(entry.id, entry);
     return entry;
   };
-  nodes.forEach((node) => add(rankOf(node.id), { id: node.id, node, width: W }));
+  list.forEach((node) => add(rankOf(node.id), { id: node.id, node, width: W }));
 
   const chains = edges.map((edge, index) => {
-    const from = rankOf(edge.from), to = rankOf(edge.to);
     const path = [edge.from];
-    for (let rank = from + 1; rank < to; rank++) {
+    for (let rank = rankOf(edge.from) + 1; rank < rankOf(edge.to); rank++) {
       path.push(add(rank, { id: `~lane${index}@${rank}`, width: LANE }).id);
     }
     path.push(edge.to);
     return path;
   });
 
-  // --- 2. order each row by the average position of its neighbours ----------
   const above = new Map(), below = new Map();
   const link = (map, key, value) => map.set(key, [...(map.get(key) || []), value]);
   chains.forEach((path) => {
-    for (let i = 0; i + 1 < path.length; i++) {
-      link(above, path[i + 1], path[i]);
-      link(below, path[i], path[i + 1]);
-    }
+    for (let i = 0; i + 1 < path.length; i++) { link(above, path[i + 1], path[i]); link(below, path[i], path[i + 1]); }
   });
 
-  let index = new Map();
+  const index = new Map();
   const reindex = () => rows.forEach((row) => (row || []).forEach((entry, i) => index.set(entry.id, i)));
   reindex();
-  const barycentre = (entry, neighbours) => {
-    const near = (neighbours.get(entry.id) || []).map((id) => index.get(id)).filter((n) => n !== undefined);
+  const barycentre = (entry, side) => {
+    const near = (side.get(entry.id) || []).map((id) => index.get(id)).filter((n) => n !== undefined);
     return near.length ? near.reduce((a, b) => a + b, 0) / near.length : index.get(entry.id);
   };
   for (let pass = 0; pass < 4; pass++) {
@@ -779,93 +551,56 @@ function layout(nodes, depths, edges) {
     sweep.forEach((rank) => {
       const row = rows[rank];
       if (!row || (downward ? rank === 0 : rank === rows.length - 1)) return;
-      const side = downward ? above : below;
-      row.sort((a, b) => barycentre(a, side) - barycentre(b, side));
+      row.sort((a, b) => barycentre(a, downward ? above : below) - barycentre(b, downward ? above : below));
       reindex();
     });
   }
 
-  // --- 3. positions: rows centred on the widest row -------------------------
   const rowWidth = (row) => (row || []).reduce((total, e) => total + e.width + GAP_X, -GAP_X);
-  const canvas = Math.max(...Array.from(rows, rowWidth));   // hole-safe
+  const canvas = Math.max(...Array.from(rows, rowWidth));
   rows.forEach((row, rank) => {
     let x = PAD + (canvas - rowWidth(row)) / 2;
     (row || []).forEach((entry) => {
-      entry.x = x;
-      entry.y = PAD + rank * (H + GAP_Y);
-      x += entry.width + GAP_X;
+      entry.x = x; entry.y = PAD + rank * (H + GAP_Y); x += entry.width + GAP_X;
     });
   });
 
-  // --- 4. ports: fan connections across a node's edge, sorted by direction ---
-  const ports = new Map();
-  const centre = (entry) => entry.x + entry.width / 2;
-  const assign = (entry, ids, edgeY, key) => {
-    const sorted = ids.slice().sort((a, b) => centre(item.get(a)) - centre(item.get(b)));
-    sorted.forEach((other, i) => {
-      const span = entry.width * 0.72;
-      const offset = sorted.length === 1 ? 0 : (i / (sorted.length - 1) - 0.5) * span;
-      ports.set(`${key}:${entry.id}:${other}`, { x: centre(entry) + offset, y: edgeY(entry) });
-    });
-  };
-  // A lane spans the full row height exactly as a node does, so an edge
-  // crossing a row travels straight down its lane rather than sweeping across.
-  item.forEach((entry) => {
-    assign(entry, above.get(entry.id) || [], (e) => e.y, "in");
-    assign(entry, below.get(entry.id) || [], (e) => e.y + H, "out");
-  });
-
-  // --- 5. one orthogonal path per edge, through its lane waypoints ----------
-  // Right angles are far easier to trace than sweeping curves when several
-  // edges share the space between two rows.
-  const elbow = (a, b) => {
-    const dx = b.x - a.x, dy = b.y - a.y;
-    if (Math.abs(dx) < 0.5) return ` L${b.x},${b.y}`;           // straight down a lane
-    const mid = a.y + dy / 2;
-    const r = Math.max(0, Math.min(9, Math.abs(dx) / 2, Math.abs(dy) / 2));
-    const step = Math.sign(dx);
-    return ` L${a.x},${mid - r}` +
-           ` Q${a.x},${mid} ${a.x + step * r},${mid}` +
-           ` L${b.x - step * r},${mid}` +
-           ` Q${b.x},${mid} ${b.x},${mid + r}` +
-           ` L${b.x},${b.y}`;
-  };
+  // One inlet, one outlet — both on the vertical centre line of the box.
+  const outlet = (entry) => ({ x: entry.x + entry.width / 2, y: entry.y + H });
+  const inlet = (entry) => ({ x: entry.x + entry.width / 2, y: entry.y });
 
   const paths = chains.map((path) => {
     const points = [];
     for (let i = 0; i + 1 < path.length; i++) {
-      points.push(ports.get(`out:${path[i]}:${path[i + 1]}`));
-      points.push(ports.get(`in:${path[i + 1]}:${path[i]}`));
+      points.push(outlet(item.get(path[i])));
+      points.push(inlet(item.get(path[i + 1])));
     }
-    const clean = points.filter(Boolean);
-    if (clean.length < 2) return "";
-    let d = `M${clean[0].x},${clean[0].y}`;
-    for (let i = 1; i < clean.length; i++) d += elbow(clean[i - 1], clean[i]);
+    if (points.length < 2) return "";
+    let d = `M${points[0].x},${points[0].y}`;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const mid = (a.y + b.y) / 2;
+      d += ` C${a.x},${mid} ${b.x},${mid} ${b.x},${b.y}`;   // a flowing curve
+    }
     return d;
   });
-  // An edge routed through lanes spans more than one row.
-  const spans = chains.map((path) => path.length > 2);   // routed through a lane
+  const far = chains.map((path) => path.length > 2);
 
   const at = new Map();
   item.forEach((entry) => entry.node && at.set(entry.id, { x: entry.x, y: entry.y }));
-  return {
-    W, H, at, paths, spans,
-    width: canvas + PAD * 2,
-    height: PAD * 2 + rows.length * (H + GAP_Y) - GAP_Y,
-  };
+  return { W, H, at, paths, far, width: canvas + PAD * 2, height: PAD * 2 + rows.length * (H + GAP_Y) - GAP_Y };
 }
 
 function draftPanel() {
   if (!state.draftOpen) return "";
   const doc = state.detail.document;
-  const when = doc.draft_updated_at
-    ? `edited ${esc(ago(doc.draft_updated_at))}` : "nothing written yet";
   return `
     <form class="inset sticky-note" id="draft-form">
       <div class="field">
-        <label for="draft-text">🗒️ Side note <span class="hint">${when}</span></label>
-        <textarea id="draft-text" name="draft" rows="9"
-          placeholder="Scratch space for this project — anything that is not a node yet. Paste freely.">${esc(doc.draft || "")}</textarea>
+        <label for="draft-text">Side note
+          <span class="hint">${doc.draft_updated_at ? `edited ${esc(ago(doc.draft_updated_at))}` : "empty"}</span></label>
+        <textarea id="draft-text" name="draft" rows="8"
+          placeholder="Scratch space for this project — anything that is not a node yet.">${esc(doc.draft || "")}</textarea>
       </div>
       <div class="form-actions">
         <button type="submit" class="primary">Save note</button>
@@ -877,108 +612,79 @@ function draftPanel() {
 }
 
 function treeCard(graph) {
-  const nodes = graph.nodes;
-  if (!nodes.length) {
-    return `
-    <section class="card">
+  const list = graph.nodes;
+  if (!list.length) {
+    return `<section class="card tree">
       <div class="card-head"><h2>Tree</h2></div>
-      <p class="empty">Every project starts with one root action — what you did first. Everything else hangs off it.</p>
+      <p class="empty">Every project starts with one root action. Everything else hangs off it.</p>
       ${draftPanel()}
+      <div class="form-actions">
+        <button id="add-root" class="primary">Create the root action</button>
+        <button data-draft="1">Side note</button>
+      </div>
       <div id="root-form-host"></div>
-      <button id="add-root" class="primary">+ Create the root action</button>
-      <button data-draft="1">🗒️ Side note</button>
     </section>`;
   }
 
-  const { W, H, at, paths, spans, width, height } = layout(nodes, graph.depths, graph.edges);
+  const { W, H, at, paths, far, width, height } = layout(list, graph.depths, graph.edges);
   const lit = state.selected
-    ? new Set([state.selected, ...ancestorIds(state.selected), ...childIds(state.selected)])
-    : null;
+    ? new Set([state.selected, ...ancestorIds(state.selected), ...childIds(state.selected)]) : null;
 
-  const drawn = graph.edges.map((edge, index) => {
-    const d = paths[index];
-    if (!d) return null;
+  const drawn = graph.edges.map((edge, i) => {
+    if (!paths[i]) return null;
     const active = lit && lit.has(edge.from) && lit.has(edge.to);
-    const far = spans[index];
-    const cls = `edge${active ? " on" : ""}${lit && !active ? " off" : ""}${far ? " far" : ""}`;
-    // The invisible twin is the hover target: a 1px line is hard to hit.
-    return {
-      far,
-      markup: `<g class="edge-group">
-        <path class="edge-hit" d="${d}"></path>
-        <path class="${cls}" d="${d}" marker-end="url(#arrow${active ? "-on" : ""})"></path>
-      </g>`,
-    };
+    const cls = `edge${active ? " on" : ""}${lit && !active ? " off" : ""}${far[i] ? " far" : ""}`;
+    return { far: far[i], markup:
+      `<g class="edge-group"><path class="edge-hit" d="${paths[i]}"></path>` +
+      `<path class="${cls}" d="${paths[i]}" marker-end="url(#arrow${active ? "-on" : ""})"></path></g>` };
   }).filter(Boolean);
-  // Long edges go down first so the short, local structure reads on top.
-  const edges = [...drawn.filter((e) => e.far), ...drawn.filter((e) => !e.far)]
-    .map((e) => e.markup).join("");
+  const edges = [...drawn.filter((e) => e.far), ...drawn.filter((e) => !e.far)].map((e) => e.markup).join("");
 
-  // The side note is not a node: it hangs beside the root as a sticky.
-  const rootNode = nodes.find((node) => !(node.parents || []).length);
-  const rootAt = rootNode ? at.get(rootNode.id) : null;
-  const hasDraft = Boolean((state.detail?.document.draft || "").trim());
-  let sticky = "", canvasWidth = width;
-  if (rootAt) {
-    const sx = rootAt.x + W + 18, sy = rootAt.y + (H - 44) / 2;
-    canvasWidth = Math.max(width, sx + 44 + 18);
-    sticky = `
-      <g class="sticky" data-draft="1" tabindex="0" role="button"
-         transform="rotate(-4 ${sx + 22} ${sy + 22})">
-        <rect x="${sx}" y="${sy}" width="44" height="44" rx="7"></rect>
-        <text x="${sx + 22}" y="${sy + 29}" text-anchor="middle" font-size="19">🗒️</text>
-        ${hasDraft ? `<circle class="dot" cx="${sx + 41}" cy="${sy + 3}" r="5"></circle>` : ""}
-        <title>Side note — ${hasDraft ? "click to read or edit" : "click to write one"}</title>
-      </g>`;
-  }
-
-  const boxes = nodes.map((node) => {
+  const boxes = list.map((node) => {
     const spot = at.get(node.id);
     const selected = node.id === state.selected ? " sel" : "";
     const dim = lit && !lit.has(node.id) ? " dim" : "";
-    const clipped = (node.attachments || []).length;
     return `
       <g class="node t-${esc(node.type)}${selected}${dim}" data-node="${esc(node.id)}" tabindex="0" role="button">
-        <rect class="card-shape" x="${spot.x}" y="${spot.y}" width="${W}" height="${H}" rx="13"
-              filter="url(#nodeShadow)"></rect>
-        <rect class="type-bar" x="${spot.x + 7}" y="${spot.y + 11}" width="3.5" height="${H - 22}" rx="2"></rect>
-        <text x="${spot.x + W - 13}" y="${spot.y + 24}" font-size="14" text-anchor="end">${TYPE_ICON[node.type] || ""}</text>
-        <text class="t-title" x="${spot.x + 19}" y="${spot.y + 24}" font-size="12.5" font-weight="640"
-              letter-spacing="-0.2">${esc(clip(nodeLabel(node), 23))}</text>
-        <text class="t-detail" x="${spot.x + 19}" y="${spot.y + 41}" font-size="10.5">${esc(clip(typeDetail(node), 30))}</text>
-        <text class="t-id" x="${spot.x + 19}" y="${spot.y + 57}" font-size="9.5" font-weight="600"
-              letter-spacing="0.4">${esc(node.id.toUpperCase())}${clipped ? `  ·  ${clipped} 📎` : ""}</text>
+        <rect class="card-shape" x="${spot.x}" y="${spot.y}" width="${W}" height="${H}" rx="10"></rect>
+        <rect class="type-bar" x="${spot.x + 7}" y="${spot.y + 10}" width="3" height="${H - 20}" rx="1.5"></rect>
+        <text class="t-title" x="${spot.x + 17}" y="${spot.y + 23}" font-size="12.5" font-weight="620">${esc(clip(nodeLabel(node), 24))}</text>
+        <text class="t-detail" x="${spot.x + 17}" y="${spot.y + 39}" font-size="10.5">${esc(clip(typeDetail(node), 28))}</text>
+        <text class="t-id" x="${spot.x + 17}" y="${spot.y + 54}" font-size="9.5">${esc(node.id)}</text>
         <title>${esc(nodeLabel(node))} — ${esc(node.type)}</title>
       </g>`;
   }).join("");
 
+  const rootNode = list.find((node) => !(node.parents || []).length);
+  const spot = rootNode ? at.get(rootNode.id) : null;
+  const hasDraft = Boolean((state.detail?.document.draft || "").trim());
+  let sticky = "", canvasWidth = width;
+  if (spot) {
+    const sx = spot.x + W + 16, sy = spot.y + (H - 38) / 2;
+    canvasWidth = Math.max(width, sx + 38 + 16);
+    sticky = `<g class="sticky" data-draft="1" tabindex="0" role="button">
+        <rect x="${sx}" y="${sy}" width="38" height="38" rx="6"></rect>
+        <text x="${sx + 19}" y="${sy + 23}" text-anchor="middle" font-size="10">note</text>
+        ${hasDraft ? `<circle class="dot" cx="${sx + 34}" cy="${sy + 4}" r="4"></circle>` : ""}
+        <title>Side note</title></g>`;
+  }
+
   return `
   <section class="card tree">
-    <div class="card-head">
-      <h2>Tree — what led to what</h2>
-      <span class="hint">click a node to see it and add work underneath</span>
-    </div>
+    <div class="card-head"><h2>Tree</h2><span class="hint">click a node for details</span></div>
     ${draftPanel()}
     <div class="legend">
       <span class="l-action">action</span><span class="l-note">note</span><span class="l-dataset">dataset</span>
       <span class="l-experiment">experiment</span><span class="l-artifact">artifact</span>
     </div>
     <div class="scroll">
-      <svg viewBox="0 0 ${canvasWidth} ${height}" width="100%" style="max-width:${canvasWidth}px;height:auto;margin:0 auto"
+      <svg viewBox="0 0 ${canvasWidth} ${height}" width="100%" style="max-width:${canvasWidth}px;height:auto"
            role="img" aria-label="Project node tree">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M0,1 L9,5 L0,9 z"></path>
-          </marker>
+            <path d="M0,1 L9,5 L0,9 z" fill="var(--edge)"></path></marker>
           <marker id="arrow-on" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M0,1 L9,5 L0,9 z"></path>
-          </marker>
-          <filter id="nodeShadow" x="-30%" y="-30%" width="160%" height="180%">
-            <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0b0d14" flood-opacity="0.10"></feDropShadow>
-          </filter>
-          <filter id="lift" x="-40%" y="-40%" width="180%" height="200%">
-            <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#0b0d14" flood-opacity="0.20"></feDropShadow>
-          </filter>
+            <path d="M0,1 L9,5 L0,9 z" fill="var(--accent)"></path></marker>
         </defs>
         ${edges}${boxes}${sticky}
       </svg>
@@ -986,326 +692,785 @@ function treeCard(graph) {
   </section>`;
 }
 
-function ancestorIds(nodeId) {
-  const found = new Set();
-  const queue = [...(nodeById(nodeId)?.parents || [])];
-  while (queue.length) {
-    const current = queue.pop();
-    if (found.has(current)) continue;
-    found.add(current);
-    queue.push(...(nodeById(current)?.parents || []));
+/* ------------------------------------------------------------ main column */
+
+function headlineMetric(summary) {
+  const names = Object.keys(summary).filter((name) => !/support$/i.test(name));
+  if (!names.length) return null;
+  const COUNTER = /(^|[^a-z])(epochs?|steps?|global_step|grad_norm|learning_rate|lr|flos)([^a-z]|$)/;
+  const rank = (name) => {
+    const lower = name.toLowerCase();
+    const index = PRIMARY_METRICS.findIndex((known) => lower.includes(known));
+    if (index >= 0) return index;
+    if (COUNTER.test(lower)) return PRIMARY_METRICS.length + 2;
+    return /(^|[^a-z])loss([^a-z]|$)/.test(lower) ? PRIMARY_METRICS.length + 1 : PRIMARY_METRICS.length;
+  };
+  const chosen = names.slice().sort((a, b) => rank(a) - rank(b))[0];
+  return [chosen, summary[chosen]];
+}
+
+function overview(summary, metrics) {
+  const best = headlineMetric(metrics);
+  return `
+  <section class="card">
+    <div class="card-head" style="margin-bottom:6px">
+      <h1 class="project-title" style="flex:1">${esc(summary.project_name)}</h1>
+      <button data-undo="1" class="quiet">Undo last change</button>
+      <button data-delete-project="1" class="quiet danger">Delete project</button>
+    </div>
+    <div class="sub">${summary.objective ? esc(summary.objective) : "No objective recorded"}</div>
+    <div class="sub">Created ${esc(when(summary.created_at))} · last activity ${esc(ago(summary.last_activity))}</div>
+    <div class="stats">
+      <div class="stat"><div class="value">${summary.counts.nodes}</div><div class="label">Nodes</div></div>
+      <div class="stat"><div class="value">${summary.counts.experiment}</div><div class="label">Experiments</div></div>
+      <div class="stat"><div class="value">${summary.counts.dataset}</div><div class="label">Datasets</div></div>
+      <div class="stat"><div class="value">${summary.counts.artifact}</div><div class="label">Artifacts</div></div>
+      <div class="stat"><div class="value">${best ? esc(num(best[1].best)) : "—"}</div>
+        <div class="label">${best ? esc("best " + best[0]) : "Best metric"}</div></div>
+    </div>
+  </section>`;
+}
+
+function comparisonCard() {
+  if (!state.comparison) return "";
+  const c = state.comparison;
+  const cols = c.runs.map((r) => `<th>${esc(r.id)}</th>`).join("");
+  const head = c.runs.map((r) =>
+    `<td><strong>${esc(clip(r.title, 24))}</strong><div class="sub">${esc(r.mode)} ·
+      <span class="state ${esc(r.status)}">${esc(r.status)}</span></div>
+     ${r.duration_seconds ? `<div class="sub">${esc(num(r.duration_seconds / 3600))} h</div>` : ""}</td>`).join("");
+  const differing = c.parameters.filter((p) => p.differs);
+  const shared = c.parameters.length - differing.length;
+  const span = c.runs.length + 1;
+
+  const paramRows = differing.map((p) => `
+    <tr><td><strong>${esc(p.name)}</strong></td>
+      ${c.runs.map((r) => `<td>${p.absent.includes(r.id)
+        ? '<span class="empty">—</span>' : esc(num(p.values[r.id]))}</td>`).join("")}</tr>`).join("");
+  const metricRows = c.metrics.map((m) => `
+    <tr><td><strong>${esc(m.name)}</strong>${m.lower_is_better ? ' <span class="hint">↓</span>' : ""}</td>
+      ${c.runs.map((r) => {
+        const value = m.values[r.id];
+        if (value === null || value === undefined) return '<td><span class="empty">—</span></td>';
+        return `<td class="${m.best === r.id ? "best" : ""}">${esc(num(value))}</td>`;
+      }).join("")}</tr>`).join("");
+
+  return `
+  <section class="card">
+    <div class="card-head"><h2>Comparison</h2>
+      <span class="hint">${differing.length} parameters differ · ${shared} identical</span>
+      <button data-compare-clear="1" class="quiet">Clear</button></div>
+    <div class="scroll"><table>
+      <thead><tr><th></th>${cols}</tr></thead>
+      <tbody>
+        <tr><td class="sub">run</td>${head}</tr>
+        <tr><td colspan="${span}" class="sub" style="padding-top:14px"><strong>What differed</strong></td></tr>
+        ${differing.length ? paramRows
+          : `<tr><td colspan="${span}" class="empty">Parameters are identical across these runs.</td></tr>`}
+        <tr><td colspan="${span}" class="sub" style="padding-top:14px"><strong>What it bought</strong></td></tr>
+        ${metricRows}
+      </tbody>
+    </table></div>
+  </section>`;
+}
+
+function metricsCard(summary) {
+  const entries = Object.entries(summary).filter(([name]) => !/support$/i.test(name));
+  if (!entries.length) return "";
+  return `
+  <section class="card">
+    <div class="card-head"><h2>Metrics</h2><span class="hint">↓ smaller is better</span></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Metric</th><th>Runs</th><th>Best</th><th>Average</th></tr></thead>
+      <tbody>${entries.map(([name, stats]) => `
+        <tr><td><strong>${esc(name)}</strong>${lowerIsBetter(name) ? ' <span class="hint">↓</span>' : ""}</td>
+          <td>${esc(num(stats.count))}</td><td><strong>${esc(num(stats.best))}</strong></td>
+          <td class="sub">${esc(num(stats.average))}</td></tr>`).join("")}
+      </tbody></table></div>
+  </section>`;
+}
+
+function experimentsCard(list) {
+  const runs = list.filter((node) => node.type === "experiment");
+  if (!runs.length) {
+    return `<section class="card"><div class="card-head"><h2>Experiments</h2></div>
+      <p class="empty">No experiments yet.</p></section>`;
   }
-  return found;
+  const rows = runs.slice().reverse().map((node) => {
+    const d = node.data;
+    const picked = state.compare.includes(node.id);
+    return `
+    <tr class="${picked ? "picked" : ""}">
+      <td><input type="checkbox" data-pick="${esc(node.id)}" ${picked ? "checked" : ""}
+           aria-label="compare ${esc(node.id)}"></td>
+      <td><button class="chip" data-goto="${esc(node.id)}">${esc(node.id)}</button></td>
+      <td><strong>${esc(clip(d.model_name || node.title, 30))}</strong>
+        <div class="sub">${esc(d.mode)} · <span class="state ${esc(d.status)}">${esc(d.status)}</span></div></td>
+      <td>${pairs(d.metrics)}</td>
+      <td class="sub">${esc(when(node.created_at))}</td>
+    </tr>`;
+  }).join("");
+  return `
+  <section class="card">
+    <div class="card-head"><h2>Experiments (${runs.length})</h2>
+      <span class="hint">tick two or more to compare</span></div>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>Run</th><th>Model</th><th>Metrics</th><th>When</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+  </section>`;
 }
 
-function childIds(nodeId) {
-  return (state.detail?.document.nodes || [])
-    .filter((node) => (node.parents || []).includes(nodeId))
-    .map((node) => node.id);
+function datasetsCard(list) {
+  const sets = list.filter((node) => node.type === "dataset");
+  if (!sets.length) return "";
+  return `
+  <section class="card">
+    <div class="card-head"><h2>Datasets (${sets.length})</h2></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Dataset</th><th>Version</th><th>Split</th><th>Reference</th><th>Updated</th></tr></thead>
+      <tbody>${sets.map((node) => `
+        <tr><td><button class="chip" data-goto="${esc(node.id)}">${esc(node.title)}</button></td>
+          <td>v${esc(node.data.version)}</td><td>${esc(node.data.split)}</td>
+          <td style="word-break:break-all">${refLink(node.data.data_ref || "")}</td>
+          <td class="sub">${esc(ago(node.updated_at))}</td></tr>`).join("")}
+      </tbody></table></div>
+  </section>`;
 }
 
-/* ------------------------------------------------------- the selected node */
+function artifactsCard(list) {
+  const items = list.filter((node) => node.type === "artifact");
+  if (!items.length) return "";
+  return `
+  <section class="card">
+    <div class="card-head"><h2>Artifacts (${items.length})</h2></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Name</th><th>Kind</th><th>Reference</th></tr></thead>
+      <tbody>${items.map((node) => `
+        <tr><td><button class="chip" data-goto="${esc(node.id)}">${esc(node.title)}</button></td>
+          <td>${esc(node.data.kind)}</td>
+          <td style="word-break:break-all">${refLink(node.data.artifact_ref || "")}</td></tr>`).join("")}
+      </tbody></table></div>
+  </section>`;
+}
+
+function evalArtifacts(row) {
+  // A benchmark records where each model's output landed -- the predictions,
+  // the rendered pages, the scorecard. Those are the whole point of a run, so
+  // show them next to the scores instead of leaving them in metadata nobody
+  // sees. Anything path-shaped is offered; the rest of the metadata is not.
+  const meta = row.meta || {};
+  const paths = Object.entries(meta)
+    .filter(([, v]) => typeof v === "string" && v.includes("/") && /\.[a-z0-9]{2,5}$/i.test(v));
+  if (!paths.length) return `<span class="hint">—</span>`;
+  return paths.map(([k, v]) => state.canOpenPaths
+    ? `<button class="chip path" data-open="${esc(v)}" title="${esc(v)}">${esc(k)}</button>`
+    : `<span class="chip path" title="${esc(v)}">${esc(k)}</span>`).join(" ");
+}
+
+function evaluationsCard(reports) {
+  if (!reports || !reports.length) {
+    return `<section class="card"><div class="card-head"><h2>Evaluations</h2>
+        <button data-eval-import="1">Import report</button></div>
+      <p class="empty">No benchmark report yet. Import the JSON your evaluation script produced —
+        it declares its own metrics, so any benchmark works.</p>
+      <div id="eval-import-host"></div></section>`;
+  }
+  return reports.map((report) => {
+    const grouped = report.columns.some((column) => column.group);
+    const groupRow = (() => {
+      if (!grouped) return "";
+      const cells = [];
+      report.columns.forEach((column) => {
+        const last = cells[cells.length - 1];
+        if (last && last.group === column.group) last.span += 1;
+        else cells.push({ group: column.group, span: 1 });
+      });
+      return `<tr><th></th><th></th><th></th>${cells.map((c) =>
+        `<th class="group" colspan="${c.span}">${esc(c.group || "")}</th>`).join("")}</tr>`;
+    })();
+
+    const header = report.columns.map((column) =>
+      `<th title="${esc(column.higher_is_better ? "higher is better" : "lower is better")}">
+         ${esc(column.label)} ${column.higher_is_better ? "↑" : "↓"}</th>`).join("");
+
+    const rows = report.rows.map((row) => {
+      const linked = row.node
+        ? `<button class="chip" data-goto="${esc(row.node)}">${esc(row.node)}</button>`
+        : `<span class="hint">unlinked</span>`;
+      const cells = row.cells.map((cell) => {
+        const editing = state.evalCell && state.evalCell.report === report.id
+          && state.evalCell.model === row.key && state.evalCell.metric === cell.slot;
+        if (editing) {
+          return `<td><input type="text" data-eval-input="1" style="width:88px"
+                    value="${cell.value === null ? "" : esc(cell.value)}"></td>`;
+        }
+        const bar = cell.share === null || cell.share === undefined ? ""
+          : `<div class="evalbar"><i style="width:${Math.max(4, Math.round(cell.share * 100))}%"></i></div>`;
+        return `<td class="cell ${cell.best ? "best" : ""}"
+                  data-eval-cell="${esc(report.id)}|${esc(row.key)}|${esc(cell.slot)}"
+                  title="click to edit">${cell.value === null || cell.value === undefined
+                    ? '<span class="empty">—</span>' : esc(num(cell.value))}${bar}</td>`;
+      }).join("");
+      return `<tr><td><strong>${esc(row.label)}</strong>${row.wins
+                ? ` <span class="hint">${row.wins} best</span>` : ""}</td>
+              <td>${linked}</td><td class="artifacts">${evalArtifacts(row)}</td>${cells}</tr>`;
+    }).join("");
+
+    const meta = Object.entries(report.meta || {})
+      .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ");
+
+    return `
+    <section class="card">
+      <div class="card-head"><h2>${esc(report.name)}</h2>
+        <span class="hint">${report.rows.length} models · ${report.columns.length} metrics${
+          report.generated_at ? ` · ${esc(when(report.generated_at))}` : ""}</span>
+        <button data-eval-add="${esc(report.id)}|model">Add model</button>
+        <button data-eval-add="${esc(report.id)}|metric">Add metric</button>
+        <button data-eval-import="1">Import</button>
+        <button data-eval-delete="${esc(report.id)}" class="quiet danger">Delete</button>
+      </div>
+      ${meta ? `<div class="sub" style="margin-bottom:8px">${esc(meta)}</div>` : ""}
+      <div id="eval-import-host"></div>
+      ${state.evalForm && state.evalForm.report === report.id ? evalForm(report) : ""}
+      <div class="scroll"><table>
+        <thead>${groupRow}<tr><th>Model</th><th>Node</th><th>Output</th>${header}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <div class="hint" style="margin-top:8px">Click any cell to type a value. ↑ / ↓ show which way each metric points.
+        Output chips open that model's own file.</div>
+    </section>`;
+  }).join("");
+}
+
+function evalForm(report) {
+  if (state.evalForm.kind === "model") {
+    const options = nodes().filter((n) => n.type === "experiment").map((n) =>
+      `<option value="${esc(n.id)}">${esc(n.id)} · ${esc(clip(n.title, 30))}</option>`).join("");
+    return `<form class="inset" id="eval-form">
+      <div class="row2">
+        <div class="field"><label for="ef-key">Model key</label>
+          <input type="text" id="ef-key" name="key" required autocomplete="off" placeholder="009"></div>
+        <div class="field"><label for="ef-label">Label</label>
+          <input type="text" id="ef-label" name="label" autocomplete="off"></div>
+      </div>
+      <div class="field"><label for="ef-node">Experiment node</label>
+        <select id="ef-node" name="node"><option value="">— not linked —</option>${options}</select></div>
+      <div class="form-actions"><button type="submit" class="primary">Add model</button>
+        <button type="button" data-eval-cancel="1">Cancel</button><span class="error" data-error></span></div>
+    </form>`;
+  }
+  return `<form class="inset" id="eval-form">
+    <div class="row2">
+      <div class="field"><label for="ef-key">Metric key</label>
+        <input type="text" id="ef-key" name="key" required autocomplete="off" placeholder="latency_ms"></div>
+      <div class="field"><label for="ef-label">Label</label>
+        <input type="text" id="ef-label" name="label" autocomplete="off"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="ef-group">Group</label>
+        <input type="text" id="ef-group" name="group" autocomplete="off" placeholder="optional"></div>
+      <div class="field"><label for="ef-dir">Direction</label>
+        <select id="ef-dir" name="direction">
+          <option value="lower">lower is better</option>
+          <option value="higher">higher is better</option></select></div>
+    </div>
+    <div class="form-actions"><button type="submit" class="primary">Add metric</button>
+      <button type="button" data-eval-cancel="1">Cancel</button><span class="error" data-error></span></div>
+  </form>`;
+}
+
+function utilitiesValue(value) {
+  if (Array.isArray(value)) return `<ul class="checklist">${value.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
+  if (value && typeof value === "object")
+    return Object.entries(value).map(([k, v]) => `<div><strong>${esc(k)}</strong>${utilitiesValue(v)}</div>`).join("");
+  return `<div class="sub">${esc(value)}</div>`;
+}
+function utilitiesCard(utilities) {
+  const entries = Object.entries(utilities || {});
+  if (!entries.length) return "";
+  return `<section class="card"><div class="card-head"><h2>Utilities</h2></div>
+    ${entries.map(([k, v]) => `<div style="margin-bottom:8px"><strong>${esc(k)}</strong>${utilitiesValue(v)}</div>`).join("")}
+  </section>`;
+}
+
+/* ------------------------------------------------------- right-hand panel */
+
+function pathChips(id) {
+  const paths = (state.detail.paths || {})[id] || [];
+  if (!paths.length) return "";
+  return `<div class="block">${paths.map((p) => state.canOpenPaths
+    ? `<button class="chip path" data-open="${esc(p)}" title="Open in file manager">${esc(p)}</button>`
+    : `<span class="chip path">${esc(p)}</span>`).join("")}</div>`;
+}
+
+function nodeFacts(node) {
+  const d = node.data || {};
+  if (node.type === "dataset") {
+    return `<div class="kv">
+        <div><b>version</b> v${esc(d.version)} · <b>split</b> ${esc(d.split)}</div>
+        <div>${refLink(d.data_ref || "")}</div></div>
+      ${(d.changes || []).length ? `<ul class="timeline">${d.changes.slice().reverse().map((c) =>
+        `<li><div class="sub">${esc(when(c.timestamp))}</div><strong>${esc(c.change_type)}</strong>
+         <div class="sub">${esc(c.details || "")}</div></li>`).join("")}</ul>` : ""}`;
+  }
+  if (node.type === "experiment") {
+    const env = Object.entries(d.environment || {}).map(([k, v]) => `${k} ${v}`).join(" · ");
+    return `<div class="kv">
+        <div><span class="state ${esc(d.status)}">${esc(d.status)}</span> · ${esc(d.mode)}${d.duration_seconds ? ` · ${esc(num(d.duration_seconds / 3600))} h` : ""}</div>
+        ${d.model_name ? `<div><b>model</b> ${esc(d.model_name)}</div>` : ""}
+        ${d.architecture ? `<div><b>architecture</b> ${esc(d.architecture)}</div>` : ""}
+      </div>
+      <div class="block"><div class="label">Metrics</div>${pairs(d.metrics)}</div>
+      <div class="block"><div class="label">Parameters</div>${pairs(d.parameters)}</div>
+      ${env ? `<div class="block"><div class="label">Environment</div><div class="sub mono">${esc(env)}</div></div>` : ""}
+      ${d.error ? `<div class="block"><div class="label">Recorded failure</div><div class="error">${esc(d.error)}</div></div>` : ""}`;
+  }
+  if (node.type === "artifact") {
+    return `<div class="kv"><div><b>kind</b> ${esc(d.kind)}</div><div>${refLink(d.artifact_ref || "")}</div></div>`;
+  }
+  if (node.type === "action") return `<div class="kv"><div><b>category</b> ${esc(d.category || "operation")}</div></div>`;
+  return "";
+}
 
 function attachmentTile(nodeId, attachment) {
   const url = attachment.filename
     ? `api/attachments/${encodeURIComponent(state.slug)}/${encodeURIComponent(nodeId)}/${encodeURIComponent(attachment.filename)}`
     : attachment.href;
-  let preview;
-  if (attachment.type === "image") {
-    preview = `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener"><img src="${esc(url)}" alt="${esc(attachment.label)}"></a>`;
-  } else if (attachment.type === "pdf") {
-    preview = `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener"><div class="drop">📄</div></a>`;
-  } else if (attachment.type === "path") {
-    preview = `<div class="drop">📁</div>`;
-  } else if (attachment.type === "link") {
-    preview = `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener"><div class="drop">🔗</div></a>`;
-  } else {
-    preview = `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener"><div class="drop">📎</div></a>`;
-  }
-  const action = attachment.type === "path"
-    ? `<button class="chip path" data-open="${esc(attachment.href)}">open folder</button>`
+  const preview = attachment.type === "image"
+    ? `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener"><img src="${esc(url)}" alt="${esc(attachment.label)}"></a>`
     : "";
-  return `
-    <div class="attachment">
-      ${preview}
+  const open = attachment.type === "path"
+    ? `<button class="chip path" data-open="${esc(attachment.href)}">open folder</button>`
+    : `<a class="chip" href="${esc(url)}" target="_blank" rel="noreferrer noopener">open</a>`;
+  return `<div class="attachment">${preview}
       <div class="name">${esc(attachment.label)}</div>
-      <div class="kind">${esc(attachment.type)}${attachment.size ? ` · ${Math.max(1, Math.round(attachment.size / 1024))} KB` : ""}</div>
-      ${action}
-      <button class="link" data-detach="${esc(attachment.id)}">remove</button>
-    </div>`;
+      <div class="kind">${esc(attachment.type)}</div>
+      <div style="margin-top:5px">${open}
+        <button class="quiet" data-detach="${esc(attachment.id)}">remove</button></div></div>`;
 }
 
-function nodeFields(node) {
-  const data = node.data || {};
-  if (node.type === "dataset") {
-    return `
-      <div class="sub">version <strong>${esc(data.version)}</strong> · split <strong>${esc(data.split)}</strong></div>
-      <div>${refLink(data.data_ref || "")}</div>
-      ${(data.changes || []).length ? `<ul class="timeline">${data.changes.slice().reverse().map((change) => `
-        <li><div class="sub">${esc(when(change.timestamp))}</div>
-            <div><strong>${esc(change.change_type)}</strong></div>
-            <div class="sub">${esc(change.details || "")}</div></li>`).join("")}</ul>` : ""}`;
-  }
-  if (node.type === "experiment") {
-    const environment = Object.entries(data.environment || {}).map(([k, v]) => `${k} ${v}`).join(" · ");
-    return `
-      <div><span class="badge ${esc(data.status)}">${esc(data.status)}</span>
-           <span class="badge ${esc(data.mode)}">${esc(data.mode)}</span>
-           <span class="sub">${esc(data.model_name || "")}${data.architecture ? " · " + esc(data.architecture) : ""}</span></div>
-      <div style="margin-top:8px"><span class="sub">metrics</span><br>${pairs(data.metrics)}</div>
-      <div style="margin-top:6px"><span class="sub">parameters</span><br>${pairs(data.parameters, true)}</div>
-      ${data.duration_seconds ? `<div class="sub" style="margin-top:6px">took ${esc(num(data.duration_seconds))}s</div>` : ""}
-      ${environment ? `<div style="margin-top:6px"><span class="sub">environment</span>
-        <div class="sub mono" style="font-size:11px">${esc(environment)}</div></div>` : ""}
-      ${data.error ? `<div class="error">${esc(data.error)}</div>` : ""}`;
-  }
-  if (node.type === "artifact") {
-    return `<div class="sub">kind <strong>${esc(data.kind)}</strong></div><div>${refLink(data.artifact_ref || "")}</div>`;
-  }
-  if (node.type === "action") {
-    return `<div class="sub">category <strong>${esc(data.category || "operation")}</strong></div>`;
-  }
-  return "";
-}
-
-function pathChips(nodeId) {
-  const paths = (state.detail.paths || {})[nodeId] || [];
-  if (!paths.length) return "";
-  return `<div style="margin-top:8px">${paths.map((path) =>
-    state.canOpenPaths
-      ? `<button class="chip path" data-open="${esc(path)}" title="Open in file manager">📁 ${esc(path)}</button>`
-      : `<span class="chip path">📁 ${esc(path)}</span>`).join("")}</div>`;
-}
-
-function selectedCard() {
-  const node = nodeById(state.selected);
-  if (!node) return "";
+function panelView(node) {
   const parents = (node.parents || []).map((id) =>
-    `<button class="chip" data-goto="${esc(id)}">${esc(nodeLabel(nodeById(id)) || id)}</button>`).join("") || '<span class="empty">root — nothing before this</span>';
+    `<button class="chip" data-goto="${esc(id)}">${esc(nodeLabel(nodeById(id)) || id)}</button>`).join("")
+    || '<span class="empty">root</span>';
   const children = childIds(node.id).map((id) =>
-    `<button class="chip plain" data-goto="${esc(id)}">${esc(nodeLabel(nodeById(id)) || id)}</button>`).join("") || '<span class="empty">nothing yet</span>';
-  const edited = node.updated_at !== node.created_at
-    ? ` · edited ${esc(ago(node.updated_at))}` : "";
-
+    `<button class="chip" data-goto="${esc(id)}">${esc(nodeLabel(nodeById(id)) || id)}</button>`).join("")
+    || '<span class="empty">nothing yet</span>';
+  const edited = node.updated_at !== node.created_at ? ` · edited ${esc(ago(node.updated_at))}` : "";
   return `
-  <section class="card selected">
+  <section class="card">
     <div class="card-head">
       <h2>${esc(node.type)} · ${esc(node.id)}</h2>
-      <button data-form="edit">Edit</button>
-      <button data-form="attach">Attach</button>
-      <button data-form="child" class="primary">+ Add node underneath</button>
+      <button data-close-panel="1" class="quiet">Close</button>
     </div>
-    <div style="font-size:18px;font-weight:650">${esc(nodeLabel(node))}</div>
-    <div class="sub">created ${esc(when(node.created_at))}${edited}</div>
-    ${node.summary ? `<p style="white-space:pre-wrap;margin:10px 0 0">${esc(node.summary)}</p>` : ""}
+    <h3>${esc(nodeLabel(node))}</h3>
+    <div class="sub">${esc(when(node.created_at))}${edited}</div>
+    ${node.summary ? `<p style="white-space:pre-wrap;margin:10px 0 0;font-size:13px">${esc(node.summary)}</p>` : ""}
     ${pathChips(node.id)}
-    <div style="margin-top:12px">${nodeFields(node)}</div>
-    <div style="margin-top:12px"><span class="sub">came from</span><br>${parents}</div>
-    <div style="margin-top:8px"><span class="sub">led to</span><br>${children}</div>
-    ${(node.attachments || []).length
-      ? `<div style="margin-top:12px"><span class="sub">attachments</span>
-           <div class="attachments">${node.attachments.map((item) => attachmentTile(node.id, item)).join("")}</div></div>`
-      : ""}
-    <div id="node-form-host" style="margin-top:14px"></div>
+    <div class="block">${nodeFacts(node)}</div>
+    <div class="block"><div class="label">Came from</div>${parents}</div>
+    <div class="block"><div class="label">Led to</div>${children}</div>
+    ${(node.attachments || []).length ? `<div class="block"><div class="label">Attachments</div>
+      <div class="attachments">${node.attachments.map((a) => attachmentTile(node.id, a)).join("")}</div></div>` : ""}
+    <div class="form-actions" style="margin-top:14px">
+      <button data-mode="edit" class="primary">Edit</button>
+      <button data-mode="child">Add below</button>
+      <button data-mode="attach">Attach</button>
+      <button data-delete-node="1" class="danger">Delete</button>
+    </div>
   </section>`;
 }
 
-/* -------------------------------------------------------------------- forms */
+function panelForm(mode, node) {
+  const editing = mode === "edit";
+  const type = editing ? node.type : "experiment";
+  const d = editing ? node.data || {} : {};
+  const isRoot = editing && !(node.parents || []).length;
+  const options = nodes().filter((n) => !editing || n.id !== node.id).map((n) =>
+    `<option value="${esc(n.id)}" ${(editing ? node.parents : [node.id]).includes(n.id) ? "selected" : ""}>
+       ${esc(n.id)} · ${esc(clip(nodeLabel(n), 28))}</option>`).join("");
 
-function nodeFormHtml(mode, node) {
   if (mode === "attach") {
-    return `
-    <form class="inset" id="node-form">
-      <div class="field">
-        <label for="nf-kind">Attachment</label>
-        <select id="nf-kind" name="kind">
-          <option value="upload">Upload a picture / PDF / file</option>
-          <option value="link">Link (URL)</option>
-          <option value="path">Folder or file on this machine</option>
-        </select>
+    return `<section class="card"><div class="card-head"><h2>Attach to ${esc(node.id)}</h2></div>
+      <form id="node-form">
+        <div class="field"><label for="nf-kind">Kind</label>
+          <select id="nf-kind" name="kind">
+            <option value="upload">Upload a file</option><option value="link">Link (URL)</option>
+            <option value="path">Folder or file on this machine</option></select></div>
+        <div class="field" id="nf-upload-field"><label for="nf-file">File</label>
+          <input type="file" id="nf-file" name="file"></div>
+        <div class="field" id="nf-href-field" hidden><label for="nf-href">URL or path</label>
+          <input type="text" id="nf-href" name="href" autocomplete="off"></div>
+        <div class="field"><label for="nf-label">Label</label>
+          <input type="text" id="nf-label" name="label" autocomplete="off"></div>
+        <div class="form-actions"><button type="submit" class="primary">Attach</button>
+          <button type="button" data-cancel="1">Cancel</button><span class="error" data-error></span></div>
+      </form></section>`;
+  }
+
+  return `<section class="card">
+    <div class="card-head"><h2>${editing ? `Editing ${esc(node.id)}` : `New node below ${esc(node.id)}`}</h2></div>
+    <form id="node-form">
+      <div class="field"><label for="nf-type">Type</label>
+        <select id="nf-type" name="type" ${editing ? "disabled" : ""}>
+          ${NODE_TYPES.map((v) => `<option value="${v}" ${v === type ? "selected" : ""}>${v}</option>`).join("")}
+        </select></div>
+      <div class="field"><label for="nf-title">Title</label>
+        <input type="text" id="nf-title" name="title" required autocomplete="off" value="${esc(editing ? node.title : "")}"></div>
+      <div class="field"><label for="nf-summary">Notes</label>
+        <textarea id="nf-summary" name="summary" rows="4">${esc(editing ? node.summary : "")}</textarea></div>
+
+      <div class="field" data-for="action"><label for="nf-category">Category</label>
+        <input type="text" id="nf-category" name="category" autocomplete="off" value="${esc(d.category || "operation")}"></div>
+
+      <div data-for="dataset">
+        <div class="field"><label for="nf-data-ref">Dataset reference</label>
+          <input type="text" id="nf-data-ref" name="data_ref" autocomplete="off" value="${esc(d.data_ref || "")}"></div>
+        <div class="field"><label for="nf-split">Split</label>
+          <select id="nf-split" name="split">${SPLITS.map((v) =>
+            `<option value="${v}" ${v === (d.split || "train") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       </div>
-      <div class="field" id="nf-upload-field">
-        <label for="nf-file">File</label>
-        <input type="file" id="nf-file" name="file">
+
+      <div data-for="experiment">
+        <div class="field"><label for="nf-model">Model</label>
+          <input type="text" id="nf-model" name="model_name" autocomplete="off" value="${esc(d.model_name || "")}"></div>
+        <div class="row2">
+          <div class="field"><label for="nf-mode">Mode</label>
+            <select id="nf-mode" name="mode">${MODES.map((v) =>
+              `<option value="${v}" ${v === (d.mode || "evaluation") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+          <div class="field"><label for="nf-status">Status</label>
+            <select id="nf-status" name="status">${STATUSES.map((v) =>
+              `<option value="${v}" ${v === (d.status || "completed") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+        </div>
+        <div class="field"><label for="nf-arch">Architecture</label>
+          <input type="text" id="nf-arch" name="architecture" autocomplete="off" value="${esc(d.architecture || "")}"></div>
+        <div class="field"><label for="nf-metrics">Metrics <span class="hint">one per line</span></label>
+          <textarea id="nf-metrics" name="metrics" rows="4">${esc(renderPairs(d.metrics))}</textarea></div>
+        <div class="field"><label for="nf-params">Parameters <span class="hint">one per line</span></label>
+          <textarea id="nf-params" name="parameters" rows="6">${esc(renderPairs(d.parameters))}</textarea></div>
+        ${editing && d.error ? `<div class="field"><label>Recorded failure</label>
+          <div class="error" style="white-space:pre-wrap">${esc(d.error)}</div></div>` : ""}
       </div>
-      <div class="field" id="nf-href-field" hidden>
-        <label for="nf-href">URL or path</label>
-        <input type="text" id="nf-href" name="href" autocomplete="off" placeholder="/home/rookie/Documents/...">
+
+      <div data-for="artifact">
+        <div class="field"><label for="nf-artifact-ref">Artifact reference</label>
+          <input type="text" id="nf-artifact-ref" name="artifact_ref" autocomplete="off" value="${esc(d.artifact_ref || "")}"></div>
+        <div class="field"><label for="nf-kind2">Kind</label>
+          <select id="nf-kind2" name="kind">${ARTIFACT_KINDS.map((v) =>
+            `<option value="${v}" ${v === (d.kind || "model") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       </div>
-      <div class="field">
-        <label for="nf-label">Label</label>
-        <input type="text" id="nf-label" name="label" autocomplete="off" placeholder="optional">
-      </div>
+
+      ${isRoot
+        ? `<div class="field"><label>Came from</label><div class="hint">This is the root — the origin of the project.</div></div>`
+        : `<div class="field"><label for="nf-parents">Came from</label>
+             <select id="nf-parents" name="parents" multiple>${options}</select>
+             <div class="hint">Ctrl/Cmd-click to pick several.</div></div>`}
+
       <div class="form-actions">
-        <button type="submit" class="primary">Attach</button>
+        <button type="submit" class="primary">${editing ? "Save" : "Add node"}</button>
         <button type="button" data-cancel="1">Cancel</button>
         <span class="error" data-error></span>
       </div>
-    </form>`;
-  }
-
-  const editing = mode === "edit";
-  const type = editing ? node.type : "experiment";
-  const data = editing ? node.data || {} : {};
-  const isRoot = editing && !(node.parents || []).length;
-  const options = state.detail.document.nodes
-    .filter((item) => !editing || item.id !== node.id)
-    .map((item) =>
-      `<option value="${esc(item.id)}" ${(editing ? node.parents : [node.id]).includes(item.id) ? "selected" : ""}>
-         ${esc(item.id)} · ${esc(clip(nodeLabel(item), 40))}</option>`).join("");
-  const parentsField = isRoot
-    ? `<div class="field">
-         <label>Came from</label>
-         <div class="hint">This is the root — the origin of the project, so it has no parent.</div>
-       </div>`
-    : `<div class="field">
-         <label for="nf-parents">Came from (one or more)</label>
-         <select id="nf-parents" name="parents" multiple>${options}</select>
-         <div class="hint">Every node except the root names the work it grew out of. Ctrl/Cmd-click to pick several.</div>
-       </div>`;
-
-  return `
-  <form class="inset" id="node-form">
-    <div class="row2">
-      <div class="field">
-        <label for="nf-type">Type</label>
-        <select id="nf-type" name="type" ${editing ? "disabled" : ""}>
-          ${NODE_TYPES.map((value) => `<option value="${value}" ${value === type ? "selected" : ""}>${value}</option>`).join("")}
-        </select>
-      </div>
-      <div class="field">
-        <label for="nf-title">Title</label>
-        <input type="text" id="nf-title" name="title" required autocomplete="off"
-               value="${esc(editing ? node.title : "")}" placeholder="what this node is">
-      </div>
-    </div>
-    <div class="field">
-      <label for="nf-summary">Notes</label>
-      <textarea id="nf-summary" name="summary" placeholder="what happened, what you saw. Paths like /home/rookie/data become clickable.">${esc(editing ? node.summary : "")}</textarea>
-    </div>
-    <div class="field" data-for="action">
-      <label for="nf-category">Category</label>
-      <input type="text" id="nf-category" name="category" autocomplete="off" value="${esc(data.category || "operation")}">
-    </div>
-    <div class="row2" data-for="dataset">
-      <div class="field">
-        <label for="nf-data-ref">Dataset reference</label>
-        <input type="text" id="nf-data-ref" name="data_ref" autocomplete="off"
-               value="${esc(data.data_ref || "")}" placeholder="s3://... or /path/to/data">
-      </div>
-      <div class="field">
-        <label for="nf-split">Split</label>
-        <select id="nf-split" name="split">
-          ${SPLITS.map((value) => `<option value="${value}" ${value === (data.split || "train") ? "selected" : ""}>${value}</option>`).join("")}
-        </select>
-      </div>
-    </div>
-    <div data-for="experiment">
-      <div class="row2">
-        <div class="field">
-          <label for="nf-model">Model</label>
-          <input type="text" id="nf-model" name="model_name" autocomplete="off" value="${esc(data.model_name || "")}">
-        </div>
-        <div class="field">
-          <label for="nf-mode">Mode</label>
-          <select id="nf-mode" name="mode">
-            ${MODES.map((value) => `<option value="${value}" ${value === (data.mode || "evaluation") ? "selected" : ""}>${value}</option>`).join("")}
-          </select>
-        </div>
-      </div>
-      <div class="row2">
-        <div class="field">
-          <label for="nf-arch">Architecture</label>
-          <input type="text" id="nf-arch" name="architecture" autocomplete="off" value="${esc(data.architecture || "")}">
-        </div>
-        <div class="field">
-          <label for="nf-status">Status</label>
-          <select id="nf-status" name="status">
-            ${STATUSES.map((value) => `<option value="${value}" ${value === (data.status || "completed") ? "selected" : ""}>${value}</option>`).join("")}
-          </select>
-        </div>
-      </div>
-      <div class="field">
-        <label for="nf-metrics">Metrics <span class="hint">one per line</span></label>
-        <textarea id="nf-metrics" name="metrics" rows="4"
-                  placeholder="val_token_acc = 0.883&#10;val_loss = 0.41">${esc(renderPairs(data.metrics))}</textarea>
-      </div>
-      <div class="field">
-        <label for="nf-params">Parameters <span class="hint">one per line</span></label>
-        <textarea id="nf-params" name="parameters" rows="8"
-                  placeholder="lr = 0.00002&#10;epochs = 10&#10;bf16 = true">${esc(renderPairs(data.parameters))}</textarea>
-      </div>
-      ${editing && data.error ? `<div class="field">
-        <label>Recorded failure</label>
-        <div class="error" style="white-space:pre-wrap">${esc(data.error)}</div>
-        <div class="hint">Kept as the machine recorded it. Put your own commentary in Notes.</div>
-      </div>` : ""}
-    </div>
-    <div class="row2" data-for="artifact">
-      <div class="field">
-        <label for="nf-artifact-ref">Artifact reference</label>
-        <input type="text" id="nf-artifact-ref" name="artifact_ref" autocomplete="off" value="${esc(data.artifact_ref || "")}">
-      </div>
-      <div class="field">
-        <label for="nf-kind2">Kind</label>
-        <select id="nf-kind2" name="kind">
-          ${ARTIFACT_KINDS.map((value) => `<option value="${value}" ${value === (data.kind || "model") ? "selected" : ""}>${value}</option>`).join("")}
-        </select>
-      </div>
-    </div>
-    ${parentsField}
-    <div class="form-actions">
-      <button type="submit" class="primary">${editing ? "Save changes" : "Add node"}</button>
-      <button type="button" data-cancel="1">Cancel</button>
-      <span class="error" data-error></span>
-    </div>
-  </form>`;
+    </form></section>`;
 }
 
-function rootFormHtml() {
-  return `
-  <form class="inset" id="node-form">
-    <div class="field">
-      <label for="nf-title">What did you do first?</label>
-      <input type="text" id="nf-title" name="title" required autocomplete="off" placeholder="run the base model on sample IDs">
-    </div>
-    <div class="field">
-      <label for="nf-summary">Notes</label>
-      <textarea id="nf-summary" name="summary" placeholder="paths like /home/rookie/data become clickable"></textarea>
-    </div>
-    <div class="field">
-      <label for="nf-category">Category</label>
-      <input type="text" id="nf-category" name="category" autocomplete="off" value="planning">
-    </div>
-    <div class="form-actions">
-      <button type="submit" class="primary">Create root action</button>
-      <button type="button" data-cancel="1">Cancel</button>
-      <span class="error" data-error></span>
-    </div>
-  </form>`;
+function renderPanel() {
+  const host = document.getElementById("panel");
+  const node = nodeById(state.selected);
+  if (!node) { host.innerHTML = ""; host.hidden = true; return; }
+  host.hidden = false;
+  host.innerHTML = state.mode === "view" ? panelView(node) : panelForm(state.mode, node);
+  wirePanel();
+  if (state.mode !== "view") wireNodeForm(state.mode, node);
+}
+
+/* ------------------------------------------------------------------ paint */
+
+function renderPlaceholder() {
+  document.getElementById("panel").hidden = true;
+  document.getElementById("detail").innerHTML = state.projects.length
+    ? `<section class="card placeholder"><p class="empty">Select a project.</p></section>`
+    : `<section class="card placeholder">
+         <p class="empty">Create a project, or start one from Python:</p>
+         <pre>from mlops import MLOpsWriter
+
+writer = MLOpsWriter("granite-docling", objective="cut CER below 0.08")
+root = writer.add_action("kickoff", "scope the fine-tune")
+writer.save()</pre></section>`;
+}
+
+function paint() {
+  const detail = state.detail;
+  const doc = detail.document;
+  document.getElementById("detail").innerHTML =
+    overview(detail.summary, detail.metric_summary) +
+    treeCard(detail.graph) +
+    comparisonCard() +
+    metricsCard(detail.metric_summary) +
+    experimentsCard(doc.nodes) +
+    evaluationsCard(detail.evaluations) +
+    datasetsCard(doc.nodes) +
+    artifactsCard(doc.nodes) +
+    utilitiesCard(doc.utilities);
+  renderPanel();
+  wireMain();
+}
+
+function bindOpenAndGoto(root) {
+  root.querySelectorAll("[data-goto]").forEach((b) => {
+    b.onclick = () => { state.selected = b.dataset.goto; state.mode = "view"; paint(); };
+  });
+  root.querySelectorAll("[data-open]").forEach((b) => {
+    b.onclick = async () => {
+      try { toast(`Opened ${(await api("api/open", "POST", { path: b.dataset.open })).opened}`); }
+      catch (failure) { toast(failure.message); }
+    };
+  });
+}
+
+function wirePanel() {
+  const root = document.getElementById("panel");
+  bindOpenAndGoto(root);
+  root.querySelectorAll("[data-close-panel]").forEach((b) => {
+    b.onclick = () => { state.selected = null; state.mode = "view"; paint(); };
+  });
+  root.querySelectorAll("[data-mode]").forEach((b) => {
+    b.onclick = () => { state.mode = b.dataset.mode; renderPanel(); };
+  });
+  root.querySelectorAll("[data-detach]").forEach((b) => {
+    b.onclick = async () => {
+      try {
+        await api(`api/projects/${encodeURIComponent(state.slug)}/nodes/${encodeURIComponent(state.selected)}/attachments/${encodeURIComponent(b.dataset.detach)}`, "DELETE");
+        await load();
+      } catch (failure) { toast(failure.message); }
+    };
+  });
+  root.querySelectorAll("[data-delete-node]").forEach((b) => {
+    b.onclick = async () => {
+      const node = nodeById(state.selected);
+      try {
+        await api(`api/projects/${encodeURIComponent(state.slug)}/nodes/${encodeURIComponent(state.selected)}`, "DELETE");
+        state.selected = null; state.mode = "view";
+        await load();
+        toast(`Deleted ${node ? nodeLabel(node) : "node"}`, { label: "Undo", run: undoLast });
+      } catch (failure) { toast(failure.message); }
+    };
+  });
+}
+
+function wireMain() {
+  const root = document.getElementById("detail");
+  bindOpenAndGoto(root);
+
+  root.querySelectorAll("[data-node]").forEach((group) => {
+    const pick = () => {
+      state.selected = state.selected === group.dataset.node ? null : group.dataset.node;
+      state.mode = "view";
+      paint();
+    };
+    group.onclick = pick;
+    group.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  });
+
+  root.querySelectorAll("[data-delete-project]").forEach((b) => {
+    b.onclick = async () => {
+      const slug = state.slug;
+      try {
+        await api(`api/projects/${encodeURIComponent(slug)}`, "DELETE");
+        location.hash = "";
+        await load();
+        toast(`Deleted ${slug} — the file is in the trash folder`);
+      } catch (failure) { toast(failure.message); }
+    };
+  });
+  root.querySelectorAll("[data-undo]").forEach((b) => { b.onclick = undoLast; });
+
+  root.querySelectorAll("[data-pick]").forEach((box) => {
+    box.onchange = async () => {
+      const id = box.dataset.pick;
+      state.compare = box.checked ? [...state.compare, id] : state.compare.filter((x) => x !== id);
+      await refreshComparison();
+      paint();
+    };
+  });
+  root.querySelectorAll("[data-compare-clear]").forEach((b) => {
+    b.onclick = () => { state.compare = []; state.comparison = null; paint(); };
+  });
+
+  // --- evaluations ----------------------------------------------------------
+  const evalPatch = async (id, body) => {
+    try {
+      await api(`api/projects/${encodeURIComponent(state.slug)}/evaluations/${encodeURIComponent(id)}`,
+                "PATCH", body);
+      state.evalCell = null; state.evalForm = null;
+      await load();
+    } catch (failure) { toast(failure.message); }
+  };
+
+  root.querySelectorAll("[data-eval-cell]").forEach((cell) => {
+    cell.onclick = () => {
+      const [report, model, metric] = cell.dataset.evalCell.split("|");
+      state.evalCell = { report, model, metric };
+      paint();
+    };
+  });
+  const input = root.querySelector("[data-eval-input]");
+  if (input) {
+    input.focus(); input.select();
+    const commit = () => {
+      const raw = input.value.trim();
+      if (raw === "") return evalPatch(state.evalCell.report,
+        { model: state.evalCell.model, metric: state.evalCell.metric, value: null });
+      const value = Number(raw);
+      if (Number.isNaN(value)) { toast("that is not a number"); return; }
+      evalPatch(state.evalCell.report,
+        { model: state.evalCell.model, metric: state.evalCell.metric, value });
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commit(); }
+      if (e.key === "Escape") { state.evalCell = null; paint(); }
+    };
+    input.onblur = commit;
+  }
+
+  root.querySelectorAll("[data-eval-add]").forEach((b) => {
+    b.onclick = () => {
+      const [report, kind] = b.dataset.evalAdd.split("|");
+      state.evalForm = state.evalForm && state.evalForm.report === report && state.evalForm.kind === kind
+        ? null : { report, kind };
+      state.evalCell = null;
+      paint();
+    };
+  });
+  root.querySelectorAll("[data-eval-cancel]").forEach((b) => {
+    b.onclick = () => { state.evalForm = null; paint(); };
+  });
+  const evalFormEl = document.getElementById("eval-form");
+  if (evalFormEl) {
+    evalFormEl.onsubmit = (event) => {
+      event.preventDefault();
+      const f = evalFormEl.elements;
+      if (state.evalForm.kind === "model") {
+        evalPatch(state.evalForm.report, { add_model: {
+          key: f.key.value, label: f.label.value || undefined, node: f.node.value || null } });
+      } else {
+        evalPatch(state.evalForm.report, { add_metric: {
+          key: f.key.value, label: f.label.value || undefined,
+          group: f.group.value || "", higher_is_better: f.direction.value === "higher" } });
+      }
+    };
+  }
+
+  root.querySelectorAll("[data-eval-delete]").forEach((b) => {
+    b.onclick = async () => {
+      try {
+        await api(`api/projects/${encodeURIComponent(state.slug)}/evaluations/${encodeURIComponent(b.dataset.evalDelete)}`, "DELETE");
+        await load();
+        toast("Removed the report", { label: "Undo", run: undoLast });
+      } catch (failure) { toast(failure.message); }
+    };
+  });
+
+  root.querySelectorAll("[data-eval-import]").forEach((b) => {
+    b.onclick = () => {
+      const host = document.getElementById("eval-import-host");
+      host.innerHTML = `<form class="inset" id="eval-import-form">
+          <div class="field"><label for="ei-file">Benchmark JSON</label>
+            <input type="file" id="ei-file" name="file" accept="application/json,.json"></div>
+          <div class="field"><label for="ei-name">Name <span class="hint">re-importing the same name refreshes it</span></label>
+            <input type="text" id="ei-name" name="name" autocomplete="off"></div>
+          <div class="form-actions"><button type="submit" class="primary">Import</button>
+            <button type="button" data-import-cancel="1">Cancel</button>
+            <span class="error" data-error></span></div>
+        </form>`;
+      const form = document.getElementById("eval-import-form");
+      form.querySelector("[data-import-cancel]").onclick = () => { host.innerHTML = ""; };
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const fail = (m) => { form.querySelector("[data-error]").textContent = m; };
+        const file = form.elements.file.files[0];
+        if (!file) return fail("choose a JSON file");
+        try {
+          const report = JSON.parse(await file.text());
+          await api(`api/projects/${encodeURIComponent(state.slug)}/evaluations`, "POST",
+                    { report, name: form.elements.name.value || file.name.replace(/\.json$/i, "") });
+          await load();
+        } catch (failure) { fail(failure.message); }
+      };
+    };
+  });
+
+  root.querySelectorAll("[data-draft]").forEach((node) => {
+    const toggle = () => { state.draftOpen = !state.draftOpen; paint(); };
+    node.onclick = toggle;
+    node.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
+  });
+  const draftForm = document.getElementById("draft-form");
+  if (draftForm) {
+    const text = draftForm.elements.draft;
+    text.focus(); text.setSelectionRange(text.value.length, text.value.length);
+    root.querySelector("[data-draft-close]").onclick = () => { state.draftOpen = false; paint(); };
+    text.onkeydown = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") draftForm.requestSubmit(); };
+    draftForm.onsubmit = async (event) => {
+      event.preventDefault();
+      try {
+        await api(`api/projects/${encodeURIComponent(state.slug)}`, "PATCH", { draft: text.value });
+        state.draftOpen = false;
+        await load();
+      } catch (failure) { draftForm.querySelector("[data-error]").textContent = failure.message; }
+    };
+  }
+
+  const addRoot = document.getElementById("add-root");
+  if (addRoot) {
+    addRoot.onclick = () => {
+      document.getElementById("root-form-host").innerHTML = `
+        <form class="inset" id="node-form">
+          <div class="field"><label for="nf-title">What did you do first?</label>
+            <input type="text" id="nf-title" name="title" required autocomplete="off"></div>
+          <div class="field"><label for="nf-summary">Notes</label>
+            <textarea id="nf-summary" name="summary" rows="3"></textarea></div>
+          <div class="field"><label for="nf-category">Category</label>
+            <input type="text" id="nf-category" name="category" value="planning" autocomplete="off"></div>
+          <div class="form-actions"><button type="submit" class="primary">Create root</button>
+            <button type="button" data-cancel="1">Cancel</button><span class="error" data-error></span></div>
+        </form>`;
+      wireNodeForm("root", null);
+    };
+  }
+}
+
+async function undoLast() {
+  try {
+    await api(`api/projects/${encodeURIComponent(state.slug)}/undo`, "POST", {});
+    await load();
+    toast("Reverted the last change");
+  } catch (failure) { toast(failure.message); }
+}
+
+async function refreshComparison() {
+  if (state.compare.length < 2) { state.comparison = null; return; }
+  try {
+    state.comparison = await api(
+      `api/projects/${encodeURIComponent(state.slug)}/compare?runs=${state.compare.map(encodeURIComponent).join(",")}`);
+  } catch (failure) { state.comparison = null; toast(failure.message); }
 }
 
 function showTypeFields(form) {
   const type = form.elements.type ? form.elements.type.value : "action";
-  form.querySelectorAll("[data-for]").forEach((block) => {
-    block.hidden = block.dataset.for !== type;
-  });
+  form.querySelectorAll("[data-for]").forEach((block) => { block.hidden = block.dataset.for !== type; });
 }
 
 function collectNodeBody(form, type) {
-  const fields = form.elements;
-  const data = {};
-  if (type === "action") data.category = fields.category.value || "operation";
-  if (type === "dataset") { data.data_ref = fields.data_ref.value; data.split = fields.split.value; }
+  const f = form.elements, data = {};
+  if (type === "action") data.category = f.category.value || "operation";
+  if (type === "dataset") { data.data_ref = f.data_ref.value; data.split = f.split.value; }
   if (type === "experiment") {
-    data.model_name = fields.model_name.value;
-    data.mode = fields.mode.value;
-    data.status = fields.status.value;
-    data.architecture = fields.architecture.value;
-    data.metrics = parsePairs(fields.metrics.value);
-    data.parameters = parsePairs(fields.parameters.value);
+    data.model_name = f.model_name.value; data.mode = f.mode.value; data.status = f.status.value;
+    data.architecture = f.architecture.value;
+    data.metrics = parsePairs(f.metrics.value); data.parameters = parsePairs(f.parameters.value);
   }
-  if (type === "artifact") { data.artifact_ref = fields.artifact_ref.value; data.kind = fields.kind.value; }
+  if (type === "artifact") { data.artifact_ref = f.artifact_ref.value; data.kind = f.kind.value; }
   return data;
 }
 
@@ -1318,268 +1483,19 @@ function readFileAsBase64(file) {
   });
 }
 
-/* ------------------------------------------------------------------ sections */
-
-const LOWER_IS_BETTER = ["loss", "error", "err", "cer", "wer", "mae", "mse", "rmse", "mape",
-                         "perplexity", "ppl", "regret", "latency", "drift", "dist", "distance"];
-const lowerIsBetter = (name) =>
-  name.toLowerCase().split(/[^a-z0-9]+/).some((token) => LOWER_IS_BETTER.includes(token));
-
-function metricsCard(metricSummary) {
-  const entries = Object.entries(metricSummary).filter(([name]) => !/support$/i.test(name));
-  if (!entries.length) return "";
-  return `
-  <section class="card">
-    <div class="card-head"><h2>Metric summary</h2>
-      <span class="hint">↓ marks metrics where smaller is better</span></div>
-    <div class="scroll"><table>
-      <thead><tr><th>Metric</th><th>Runs</th><th>Best</th><th>Average</th><th style="width:34%">Best vs average</th></tr></thead>
-      <tbody>${entries.map(([name, stats]) => {
-        const down = lowerIsBetter(name);
-        // How far the best run sits from the average, as a share of the pair.
-        const span = Math.max(Math.abs(stats.best), Math.abs(stats.average)) || 1;
-        const share = Math.min(100, Math.max(6, (Math.min(Math.abs(stats.best), Math.abs(stats.average)) / span) * 100));
-        return `
-        <tr>
-          <td><strong>${esc(name)}</strong>${down ? ' <span class="hint">↓</span>' : ""}</td>
-          <td>${esc(num(stats.count))}</td>
-          <td><strong>${esc(num(stats.best))}</strong></td>
-          <td class="sub">${esc(num(stats.average))}</td>
-          <td><div class="bar"><i style="width:${down ? 100 - share + 6 : share}%"></i></div></td>
-        </tr>`;
-      }).join("")}
-      </tbody>
-    </table></div>
-  </section>`;
-}
-
-function experimentsCard(nodes) {
-  const runs = nodes.filter((node) => node.type === "experiment");
-  if (!runs.length) {
-    return `<section class="card"><div class="card-head"><h2>Experiments</h2></div>
-      <p class="empty">No experiments yet. Add one under a node, or use <code>with writer.run(...)</code> from Python.</p></section>`;
-  }
-  const rows = runs.slice().reverse().map((node) => {
-    const data = node.data;
-    const datasets = Object.entries(data.dataset_roles || {}).map(([id, role]) =>
-      `<div><button class="chip plain" data-goto="${esc(id)}">${esc(nodeLabel(nodeById(id)) || id)}</button> ${esc(role)}</div>`).join("")
-      || '<span class="empty">-</span>';
-    return `
-    <tr>
-      <td style="white-space:nowrap">
-        <button class="chip" data-goto="${esc(node.id)}">${esc(node.id)}</button>
-        <div class="sub">${esc(when(node.created_at))}</div>
-        ${data.duration_seconds ? `<div class="sub">${esc(num(data.duration_seconds))}s</div>` : ""}
-      </td>
-      <td>
-        <span class="badge ${esc(data.status)}">${esc(data.status)}</span>
-        <span class="badge ${esc(data.mode)}">${esc(data.mode)}</span>
-        <div style="margin-top:4px"><strong>${esc(data.model_name || node.title)}</strong></div>
-        ${data.architecture ? `<div class="sub">${esc(data.architecture)}</div>` : ""}
-        ${data.error ? `<div class="error">${esc(data.error)}</div>` : ""}
-      </td>
-      <td>${datasets}</td>
-      <td>${pairs(data.metrics)}</td>
-      <td>${pairs(data.parameters, true)}</td>
-    </tr>`;
-  }).join("");
-  return `
-  <section class="card">
-    <div class="card-head"><h2>Experiments (${runs.length})</h2></div>
-    <div class="scroll"><table>
-      <thead><tr><th>Run</th><th>Model</th><th>Datasets</th><th>Metrics</th><th>Parameters</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>
-  </section>`;
-}
-
-function datasetsCard(nodes) {
-  const datasets = nodes.filter((node) => node.type === "dataset");
-  if (!datasets.length) {
-    return `<section class="card"><div class="card-head"><h2>Dataset versions</h2></div>
-      <p class="empty">No datasets yet.</p></section>`;
-  }
-  return `
-  <section class="card">
-    <div class="card-head"><h2>Dataset versions (${datasets.length})</h2></div>
-    <div class="scroll"><table>
-      <thead><tr><th>Dataset</th><th>Version</th><th>Split</th><th>Reference</th><th>Changes</th><th>Updated</th></tr></thead>
-      <tbody>${datasets.map((node) => `
-        <tr>
-          <td><button class="chip" data-goto="${esc(node.id)}">${esc(node.title)}</button></td>
-          <td>v${esc(node.data.version)}</td>
-          <td><span class="chip plain">${esc(node.data.split)}</span></td>
-          <td style="word-break:break-all">${refLink(node.data.data_ref || "")}</td>
-          <td class="sub">${(node.data.changes || []).length}</td>
-          <td class="sub">${esc(ago(node.updated_at))}</td>
-        </tr>`).join("")}
-      </tbody>
-    </table></div>
-  </section>`;
-}
-
-function artifactsCard(nodes) {
-  const artifacts = nodes.filter((node) => node.type === "artifact");
-  if (!artifacts.length) return "";
-  return `
-  <section class="card">
-    <div class="card-head"><h2>Artifacts (${artifacts.length})</h2></div>
-    <div class="scroll"><table>
-      <thead><tr><th>Name</th><th>Kind</th><th>Reference</th><th>Came from</th><th>Note</th></tr></thead>
-      <tbody>${artifacts.map((node) => `
-        <tr>
-          <td><button class="chip" data-goto="${esc(node.id)}">${esc(node.title)}</button></td>
-          <td><span class="chip plain">${esc(node.data.kind)}</span></td>
-          <td style="word-break:break-all">${refLink(node.data.artifact_ref || "")}</td>
-          <td>${(node.parents || []).map((id) => `<button class="chip plain" data-goto="${esc(id)}">${esc(id)}</button>`).join("")}</td>
-          <td class="sub">${esc(node.summary || "-")}</td>
-        </tr>`).join("")}
-      </tbody>
-    </table></div>
-  </section>`;
-}
-
-function utilityValue(value) {
-  if (Array.isArray(value)) return `<ul class="checklist">${value.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`;
-  if (value && typeof value === "object") {
-    return Object.entries(value).map(([key, inner]) =>
-      `<div><strong>${esc(key)}</strong>${utilityValue(inner)}</div>`).join("");
-  }
-  return `<div class="sub">${esc(value)}</div>`;
-}
-
-function utilitiesCard(utilities) {
-  const entries = Object.entries(utilities || {});
-  if (!entries.length) return "";
-  return `
-  <section class="card">
-    <div class="card-head"><h2>Utilities &amp; checklists</h2></div>
-    ${entries.map(([key, value]) => `<div style="margin-bottom:10px"><strong>${esc(key)}</strong>${utilityValue(value)}</div>`).join("")}
-  </section>`;
-}
-
-/* ------------------------------------------------------------------ wiring */
-
-function paint() {
-  const detail = state.detail;
-  const doc = detail.document;
-  document.getElementById("detail").innerHTML =
-    overview(detail.summary, detail.metric_summary) +
-    treeCard(detail.graph) +
-    selectedCard() +
-    metricsCard(detail.metric_summary) +
-    experimentsCard(doc.nodes) +
-    datasetsCard(doc.nodes) +
-    artifactsCard(doc.nodes) +
-    utilitiesCard(doc.utilities);
-  wire();
-}
-
-function wire() {
-  const host = document.getElementById("detail");
-
-  host.querySelectorAll("[data-node]").forEach((group) => {
-    const select = () => {
-      state.selected = state.selected === group.dataset.node ? null : group.dataset.node;
-      state.form = null;
-      paint();
-    };
-    group.onclick = select;
-    group.onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); } };
-  });
-
-  host.querySelectorAll("[data-goto]").forEach((button) => {
-    button.onclick = () => { state.selected = button.dataset.goto; state.form = null; paint(); };
-  });
-
-  host.querySelectorAll("[data-open]").forEach((button) => {
-    button.onclick = async () => {
-      try {
-        const result = await api("api/open", "POST", { path: button.dataset.open });
-        toast(`Opened ${result.opened}`);
-      } catch (failure) {
-        toast(failure.message);
-      }
-    };
-  });
-
-  host.querySelectorAll("[data-detach]").forEach((button) => {
-    button.onclick = async () => {
-      try {
-        await api(`api/projects/${encodeURIComponent(state.slug)}/nodes/${encodeURIComponent(state.selected)}/attachments/${encodeURIComponent(button.dataset.detach)}`, "DELETE");
-        await load();
-      } catch (failure) {
-        toast(failure.message);
-      }
-    };
-  });
-
-  host.querySelectorAll("[data-draft]").forEach((node) => {
-    const toggle = () => { state.draftOpen = !state.draftOpen; paint(); };
-    node.onclick = toggle;
-    node.onkeydown = (event) => {
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
-    };
-  });
-
-  const draftForm = host.querySelector("#draft-form");
-  if (draftForm) {
-    const text = draftForm.elements.draft;
-    text.focus();
-    text.setSelectionRange(text.value.length, text.value.length);
-    host.querySelector("[data-draft-close]").onclick = () => { state.draftOpen = false; paint(); };
-    text.onkeydown = (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") draftForm.requestSubmit();
-    };
-    draftForm.onsubmit = async (event) => {
-      event.preventDefault();
-      try {
-        await api(`api/projects/${encodeURIComponent(state.slug)}`, "PATCH", { draft: text.value });
-        state.draftOpen = false;
-        await load();
-      } catch (failure) {
-        draftForm.querySelector("[data-error]").textContent = failure.message;
-      }
-    };
-  }
-
-  host.querySelectorAll("[data-form]").forEach((button) => {
-    button.onclick = () => {
-      const mode = button.dataset.form;
-      state.form = state.form?.mode === mode ? null : { mode };
-      paint();
-    };
-  });
-
-  const addRoot = host.querySelector("#add-root");
-  if (addRoot) {
-    addRoot.onclick = () => {
-      host.querySelector("#root-form-host").innerHTML = rootFormHtml();
-      wireNodeForm("root");
-    };
-  }
-
-  if (state.form && state.selected) {
-    const slot = host.querySelector("#node-form-host");
-    if (slot) {
-      slot.innerHTML = nodeFormHtml(state.form.mode, nodeById(state.selected));
-      wireNodeForm(state.form.mode);
-    }
-  }
-}
-
-function wireNodeForm(mode) {
+function wireNodeForm(mode, node) {
   const form = document.getElementById("node-form");
   if (!form) return;
   const fail = (message) => { form.querySelector("[data-error]").textContent = message; };
-
-  form.querySelector("[data-cancel]").onclick = () => { state.form = null; paint(); };
+  const cancel = form.querySelector("[data-cancel]");
+  if (cancel) cancel.onclick = () => {
+    if (mode === "root") { document.getElementById("root-form-host").innerHTML = ""; return; }
+    state.mode = "view"; renderPanel();
+  };
 
   if (mode === "child" || mode === "edit") {
     showTypeFields(form);
-    if (form.elements.type && !form.elements.type.disabled) {
-      form.elements.type.onchange = () => showTypeFields(form);
-    }
+    if (form.elements.type && !form.elements.type.disabled) form.elements.type.onchange = () => showTypeFields(form);
   }
   if (mode === "attach") {
     const kind = form.elements.kind;
@@ -1587,8 +1503,7 @@ function wireNodeForm(mode) {
       form.querySelector("#nf-upload-field").hidden = kind.value !== "upload";
       form.querySelector("#nf-href-field").hidden = kind.value === "upload";
     };
-    kind.onchange = swap;
-    swap();
+    kind.onchange = swap; swap();
   }
 
   form.onsubmit = async (event) => {
@@ -1596,16 +1511,13 @@ function wireNodeForm(mode) {
     const project = `api/projects/${encodeURIComponent(state.slug)}`;
     try {
       if (mode === "attach") {
-        const kind = form.elements.kind.value;
-        const label = form.elements.label.value;
-        const url = `${project}/nodes/${encodeURIComponent(state.selected)}/attachments`;
+        const kind = form.elements.kind.value, label = form.elements.label.value;
+        const url = `${project}/nodes/${encodeURIComponent(node.id)}/attachments`;
         if (kind === "upload") {
           const file = form.elements.file.files[0];
           if (!file) return fail("choose a file first");
-          await api(url, "POST", {
-            type: "upload", filename: file.name, label,
-            content_base64: await readFileAsBase64(file),
-          });
+          await api(url, "POST", { type: "upload", filename: file.name, label,
+                                   content_base64: await readFileAsBase64(file) });
         } else {
           await api(url, "POST", { type: kind, href: form.elements.href.value, label });
         }
@@ -1613,39 +1525,23 @@ function wireNodeForm(mode) {
         await api(`${project}/nodes`, "POST", {
           type: "action", title: form.elements.title.value, parents: [],
           summary: form.elements.summary.value,
-          data: { category: form.elements.category.value || "planning" },
-        });
+          data: { category: form.elements.category.value || "planning" } });
       } else {
         const type = form.elements.type.value;
-        const picker = form.elements.parents;   // absent when editing the root
+        const picker = form.elements.parents;
         const body = { title: form.elements.title.value, summary: form.elements.summary.value };
-        if (picker) body.parents = [...picker.selectedOptions].map((option) => option.value);
-        if (mode === "child") {
-          await api(`${project}/nodes`, "POST", { ...body, type, data: collectNodeBody(form, type) });
-        } else {
-          await api(`${project}/nodes/${encodeURIComponent(state.selected)}`, "PATCH",
-                    { ...body, data: collectNodeBody(form, type) });
-        }
+        if (picker) body.parents = [...picker.selectedOptions].map((o) => o.value);
+        if (mode === "child") await api(`${project}/nodes`, "POST", { ...body, type, data: collectNodeBody(form, type) });
+        else await api(`${project}/nodes/${encodeURIComponent(node.id)}`, "PATCH",
+                       { ...body, data: collectNodeBody(form, type) });
       }
-      state.form = null;
+      state.mode = "view";
       await load();
-    } catch (failure) {
-      fail(failure.message);
-    }
+    } catch (failure) { fail(failure.message); }
   };
 }
 
-async function renderDetail(slug) {
-  try {
-    state.detail = await api(`api/projects/${encodeURIComponent(slug)}`);
-  } catch (failure) {
-    document.getElementById("detail").innerHTML =
-      `<section class="card"><p class="empty">${esc(failure.message)}</p></section>`;
-    return;
-  }
-  if (state.selected && !nodeById(state.selected)) state.selected = null;
-  paint();
-}
+/* ------------------------------------------------------------------ boot */
 
 function showStale(serverVersion) {
   const banner = document.getElementById("stale");
@@ -1653,9 +1549,21 @@ function showStale(serverVersion) {
   banner.hidden = !stale;
   if (stale) {
     banner.innerHTML = `<strong>The dashboard is newer than the running server.</strong>
-      <span>Saving may fail with &ldquo;not found&rdquo; until you restart it:</span>
-      <code>python3 -m mlops.web</code>`;
+      <span>Saving may fail until you restart it:</span> <code>python3 -m mlops.web</code>`;
   }
+}
+
+async function renderDetail(slug) {
+  try { state.detail = await api(`api/projects/${encodeURIComponent(slug)}`); }
+  catch (failure) {
+    document.getElementById("panel").hidden = true;
+    document.getElementById("detail").innerHTML = `<section class="card"><p class="empty">${esc(failure.message)}</p></section>`;
+    return;
+  }
+  if (state.selected && !nodeById(state.selected)) state.selected = null;
+  state.compare = state.compare.filter((id) => nodeById(id));
+  await refreshComparison();
+  paint();
 }
 
 async function load() {
@@ -1669,8 +1577,10 @@ async function load() {
 
 async function route() {
   const slug = decodeURIComponent(location.hash.replace(/^#/, ""));
-  const next = slug && state.projects.some((project) => project.slug === slug) ? slug : null;
-  if (next !== state.slug) { state.selected = null; state.form = null; }
+  const next = slug && state.projects.some((p) => p.slug === slug) ? slug : null;
+  if (next !== state.slug) {
+    state.selected = null; state.mode = "view"; state.compare = []; state.comparison = null;
+  }
   state.slug = next;
   renderList();
   if (state.slug) await renderDetail(state.slug); else renderPlaceholder();
@@ -1679,7 +1589,7 @@ async function route() {
 document.getElementById("refresh").onclick = load;
 document.getElementById("new-project").onclick = () =>
   renderNewProjectForm(!document.getElementById("create-form"));
-document.getElementById("filter").oninput = (event) => { state.filter = event.target.value; renderList(); };
+document.getElementById("filter").oninput = (e) => { state.filter = e.target.value; renderList(); };
 window.addEventListener("hashchange", route);
 load();
 </script>

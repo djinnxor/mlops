@@ -14,6 +14,10 @@ own origin — you can always see what led to it.
 
 Everything is standard library only — no dependencies to install.
 
+> **New here?** [GUIDE.md](GUIDE.md) is the user guide: install, a first
+> project, the dashboard, everyday recipes and troubleshooting. This README is
+> the reference and the reasoning behind each decision.
+
 ## Why
 
 This project is for documenting your own ML workflow end-to-end without storing heavy assets.
@@ -203,6 +207,53 @@ Throughput counters the Trainer logs beside real results — `*_runtime`,
 `*_samples_per_second`, `*_steps_per_second`, `total_flos` — are dropped, since a
 "best total_flos" across runs means nothing. `--keep-throughput` retains them.
 
+## Evaluation reports
+
+A benchmark scores several models on the same criteria. Hand the dashboard the
+JSON your evaluation script produced and it becomes a comparison table: one row
+per model, one column per metric, the winner of each metric marked, and a bar
+showing where every model sits within that metric's range.
+
+Nothing in the tracker knows what your metrics mean — **the report declares
+them**, so a different project with a different benchmark drops in unchanged:
+
+```json
+{
+  "schema": "doctag-eval/1",
+  "labels": "labels/zaavar_labels.jsonl",
+  "page_count": 4,
+  "metrics": {
+    "structure": { "tag_accuracy": { "label": "tag accuracy", "higher_is_better": true } },
+    "reading":   { "cer":          { "label": "character error rate", "higher_is_better": false } }
+  },
+  "models": {
+    "base": { "structure": { "tag_accuracy": 0.1089 }, "reading": { "cer": 0.1059 } },
+    "002":  { "structure": { "tag_accuracy": 0.2782 }, "reading": { "cer": 0.0969 } }
+  }
+}
+```
+
+Grouped metrics are optional — a flat `"metrics": {"ndcg_at_10": {...}}` works
+too, and so do flat model scores. `higher_is_better` is optional as well; left
+out, the direction is inferred from the metric's name. Anything else at the top
+level (a labels file, a page count) is kept and shown as metadata.
+
+```python
+writer.add_evaluation("eval/zaavar.json", name="zaavar text-mostly")
+writer.evaluation_table("eval-001")          # winners and bar positions worked out
+```
+
+Each model is matched to the experiment node that produced it, by node id or by
+the digits in it (`"002"` → `exp-002`). The match falls back to node titles only
+for distinctive keys, because a wrong link silently misattributes results — a
+generic key like `"base"` is left unlinked for you to set by hand.
+
+In the dashboard: **Import** reads a report file, clicking any cell types a value
+into it, and **Add model** / **Add metric** extend the table — so results
+measured later, or a criterion added later, go in without re-running anything.
+Re-importing a report under the same name refreshes the numbers while keeping
+links you made by hand.
+
 ## The side note
 
 Every project has one free-text scratchpad that is **not** a node: the thinking
@@ -219,6 +270,79 @@ writer.set_draft("mixed30 beat textonly.\n\nnext: try r=64")
 writer.draft, writer.draft_updated_at
 writer.set_draft("")          # clearing it also drops the timestamp
 ```
+
+## How a project file is protected
+
+The project JSON is the only copy of your record, so writing it is deliberate.
+
+**Every save is atomic.** The new document goes to a temporary file in the *same
+directory*, is flushed to disk, and only then replaces the original with
+`os.replace`. A crash, a `kill -9`, or a full disk part-way through leaves the
+previous document untouched instead of a half-written one. A reader always sees
+one complete version or the other, never a torn mix.
+
+**Writers take a lock.** A training script autosaving while you edit in the
+dashboard used to be two processes each loading, changing, and writing back the
+whole file — whichever finished second silently erased the other's change. Every
+save now holds an exclusive `flock` for the whole load-change-write cycle:
+
+```python
+from mlops.store import edit_project
+
+with edit_project("granite-docling") as writer:   # locked for the whole block
+    writer.add_action("retrain", "weekly refresh")
+```
+
+The lock lives in its own file (`.locks/`), because replacing the document on
+every save swaps its inode and would drop a lock held on it. It is re-entrant
+within a process, so a helper that locks can safely be called from a handler
+that already did.
+
+**Every save keeps the previous version.** The last 25 are kept under
+`.history/<project>/`, so any change can be reverted:
+
+```python
+from mlops.store import undo_project
+undo_project("granite-docling")      # and undo is itself undoable
+```
+
+**Deleting moves things aside rather than destroying them.** Deleting a project
+moves its file to `.trash/`, recoverable with `restore_project`. Deleting a node
+re-attaches its children to its parents, so removing something from the middle of
+a chain closes the gap instead of orphaning everything below it; the dashboard
+offers an Undo straight after.
+
+## Schema versioning — what it is for
+
+Every document records the format it was written in:
+
+```json
+{ "project_name": "granite-docling", "schema_version": 2, "nodes": [ ... ] }
+```
+
+This exists to stop **silent data loss when versions disagree**, which is the
+failure a long-lived document format eventually hits.
+
+*Reading older documents.* This format has already changed once: version 1 kept
+four flat collections (`actions`, `datasets`, `training_runs`, `artifacts`),
+version 2 keeps one `nodes` graph. Version 1 documents are upgraded in memory on
+load, so old files keep working. Until now that upgrade was inferred by sniffing
+for an `actions` key — a guess that works for exactly one migration and gets
+ambiguous at the second. The stamp replaces guessing with a fact, so the next
+change has something unambiguous to branch on.
+
+*Refusing newer documents.* This is the part that protects you. Suppose a later
+version adds a field and you open that project with today's package. `from_dict`
+keeps only the fields it knows, so the new one is dropped — and the next save
+writes the truncated document back over the original. The data is gone with no
+error anywhere. So a document whose `schema_version` is higher than this package
+understands is **refused on load** with a message telling you to upgrade. Better
+to stop than to quietly delete something you cannot see.
+
+*Why a number and not a date or a package version.* It tracks the shape of the
+file, not the release. Most releases change no formats at all; the number moves
+only when the on-disk structure changes in a way older code would misread, which
+makes "can I read this?" a single comparison.
 
 ## Walking the graph
 
@@ -273,17 +397,25 @@ python3 -m mlops.web --root mlops_docs --port 8787
 Then open http://127.0.0.1:8787. The left column lists your projects (filterable,
 most recently active first) with a **+ New** button to create one.
 
+Tick two or more runs in the experiments table to **compare** them: the
+comparison shows only the parameters that actually differ between them, and marks
+which run won each metric, in the right direction for that metric.
+
 Selecting a project draws its **tree**, top-down from the root. The layout is
 layered: an edge that spans more than one row is routed down its own reserved
 lane instead of cutting across the boxes in between, rows are ordered to reduce
 crossings, and a node with several parents receives them at separate points along
 its edge rather than at a single pinch.
 
-Edges are drawn as right angles rather than sweeping curves, which is far easier
-to follow where several share the space between two rows. An edge that crosses
-more than one row is real but secondary, so it is drawn thinner, paler and
-behind — hover any edge to light its whole path, or select a node to light its
-ancestry. Nothing is hidden. Click any node to
+Every node has one inlet at the top-middle and one outlet at the bottom-middle,
+so branches all leave from a single point and the curves stay readable. An edge
+crossing more than one row travels down a reserved lane rather than over the
+boxes in between, and is drawn thinner and paler since it is secondary — hover
+any edge to light its whole path, or select a node to light its ancestry.
+
+Clicking a node opens its details in a panel down the right-hand quarter of the
+window; **Edit** turns that same panel into a form rather than pushing one below
+the information. Click any node to
 select it: its whole origin chain lights up, everything unrelated dims, and a
 panel opens with its fields, notes, attachments, and the nodes it came from and
 led to. From there:

@@ -332,3 +332,36 @@ def test_the_side_note_reaches_the_markdown_export(writer, tmp_path):
     text = path.read_text()
     assert "## Side note" in text
     assert "remember to re-run with --fp16" in text
+
+
+# ----------------------------------------------------------------- comparison
+
+def test_comparing_runs_shows_what_differed_and_what_it_bought(writer):
+    a = writer.add_experiment("lgbm", dataset="train", mode="finetune",
+                              parameters={"lr": 2e-05, "epochs": 10, "bf16": True},
+                              metrics={"eval/loss": 0.083, "cer": 0.12})
+    b = writer.add_experiment("lgbm", dataset="train", mode="finetune",
+                              parameters={"lr": 1e-04, "epochs": 10, "rank": 16},
+                              metrics={"eval/loss": 0.041, "cer": 0.09})
+
+    report = writer.compare([a["id"], b["id"]])
+    assert [r["id"] for r in report["runs"]] == [a["id"], b["id"]]
+    # epochs matched in both, so it is not part of what made them different
+    assert set(report["differing"]) == {"lr", "bf16", "rank"}
+
+    by_name = {m["name"]: m for m in report["metrics"]}
+    assert by_name["eval/loss"]["best"] == b["id"]      # lower is better
+    assert by_name["eval/loss"]["lower_is_better"] is True
+    assert by_name["cer"]["best"] == b["id"]
+
+    # a parameter only one run has is reported as absent, not as a value
+    rank = next(p for p in report["parameters"] if p["name"] == "rank")
+    assert rank["absent"] == [a["id"]] and rank["differs"] is True
+
+
+def test_comparison_needs_two_experiments(writer):
+    run = writer.add_experiment("lgbm", dataset="train")
+    with pytest.raises(ValueError, match="at least two"):
+        writer.compare([run["id"]])
+    with pytest.raises(ValueError, match="not an experiment"):
+        writer.compare([run["id"], "act-001"])

@@ -1,16 +1,30 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import re
-from typing import TYPE_CHECKING, Any
+import shutil
+import threading
+import time
+from typing import TYPE_CHECKING, Any, Iterator
+
+try:                                   # POSIX only; the rest degrades gracefully
+    import fcntl
+except ImportError:                    # pragma: no cover - platform dependent
+    fcntl = None  # type: ignore[assignment]
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .writer import MLOpsWriter
 
 ROOT_ENV_VAR = "MLOPS_DOCS"
 DEFAULT_ROOT_NAME = "mlops_docs"
+HISTORY_DIR = ".history"
+TRASH_DIR = ".trash"
+LOCK_DIR = ".locks"
+# How many previous versions of a project to keep for undo.
+HISTORY_DEPTH = 25
 
 _SLUG_STRIP = re.compile(r"[^a-z0-9]+")
 
@@ -69,13 +83,172 @@ def _target_path(root: Path, project_name: str) -> Path:
     return candidate
 
 
+# ----------------------------------------------------------------- locking
+
+# flock is per file descriptor, not per process: opening the lock file a second
+# time inside code that already holds it would block against ourselves. Public
+# helpers lock on their own *and* get called from handlers that already did, so
+# the lock has to be re-entrant within a process.
+_HELD: dict[str, int] = {}
+_HELD_GUARD = threading.Lock()
+
+
+@contextmanager
+def project_lock(slug: str, root: str | Path | None = None, timeout: float = 15.0) -> Iterator[None]:
+    """Hold an exclusive lock on one project for the whole read-modify-write.
+
+    Saving rewrites the entire document, so two writers — a training script
+    autosaving while the dashboard saves an edit — would otherwise each load,
+    change their own copy, and write it back, losing whichever finished first.
+    The lock lives in its own file because :meth:`MLOpsWriter.to_json` replaces
+    the document inode on every save, which would drop a lock held on it.
+    """
+    if fcntl is None:                              # pragma: no cover - non-POSIX
+        yield
+        return
+    folder = resolve_root(root) / LOCK_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{safe_filename(slug)}.lock"
+
+    key = str(path.resolve())
+    with _HELD_GUARD:
+        depth = _HELD.get(key, 0)
+        _HELD[key] = depth + 1
+    if depth:                                      # this process already holds it
+        try:
+            yield
+        finally:
+            with _HELD_GUARD:
+                _HELD[key] -= 1
+        return
+
+    handle = open(path, "w", encoding="utf-8")
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        f"another process has been writing project '{slug}' for "
+                        f"over {timeout:g}s"
+                    ) from None
+                time.sleep(0.05)
+        yield
+    finally:
+        with _HELD_GUARD:
+            _HELD[key] -= 1
+            if _HELD[key] <= 0:
+                del _HELD[key]
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            handle.close()
+
+
+@contextmanager
+def edit_project(slug: str, root: str | Path | None = None) -> Iterator["MLOpsWriter"]:
+    """Load, change, and save a project with the lock held throughout.
+
+    >>> with edit_project("granite-docling") as writer:
+    ...     writer.add_action("retrain", "weekly refresh")
+    """
+    with project_lock(slug, root):
+        writer = load_project(slug, root)
+        yield writer
+        save_project(writer, root)
+
+
+# ------------------------------------------------------------------- saving
+
+def _snapshot(path: Path, root: Path, slug: str) -> None:
+    """Keep the document's previous contents so the change can be undone."""
+    if not path.is_file():
+        return
+    folder = root / HISTORY_DIR / safe_filename(slug)
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+    target = folder / f"{stamp}-{int(time.monotonic() * 1000) % 100000}.json"
+    shutil.copy2(path, target)
+    for stale in sorted(folder.glob("*.json"))[:-HISTORY_DEPTH]:
+        stale.unlink(missing_ok=True)
+
+
 def save_project(writer: "MLOpsWriter", root: str | Path | None = None) -> Path:
     """Persist a writer as JSON under ``root`` so the web dashboard can read it."""
     root_path = resolve_root(root)
     root_path.mkdir(parents=True, exist_ok=True)
     path = _target_path(root_path, writer.project_name)
+    _snapshot(path, root_path, path.stem)
     writer.to_json(path)
     return path
+
+
+# --------------------------------------------------------- undo and deletion
+
+def history(slug: str, root: str | Path | None = None) -> list[Path]:
+    """Previous versions of a project, oldest first."""
+    folder = resolve_root(root) / HISTORY_DIR / safe_filename(slug)
+    return sorted(folder.glob("*.json")) if folder.is_dir() else []
+
+
+def undo_project(slug: str, root: str | Path | None = None) -> "MLOpsWriter":
+    """Restore the project to how it looked before the last save.
+
+    The current contents are snapshotted first, so an undo is itself undoable.
+    """
+    from .writer import MLOpsWriter
+
+    with project_lock(slug, root):
+        root_path = resolve_root(root)
+        versions = history(slug, root)
+        if not versions:
+            raise LookupError(f"no earlier version of '{slug}' to go back to")
+        previous = versions[-1]
+        current = project_path(slug, root)
+        restored = MLOpsWriter.from_dict(json.loads(previous.read_text(encoding="utf-8")))
+        if current is not None:
+            _snapshot(current, root_path, slug)
+        previous.unlink(missing_ok=True)
+        target = current if current is not None else root_path / f"{slug}.json"
+        restored.to_json(target)
+        restored._root = root_path
+        return restored
+
+
+def delete_project(slug: str, root: str | Path | None = None) -> Path:
+    """Move a project to the trash. Reversible with :func:`restore_project`."""
+    with project_lock(slug, root):
+        root_path = resolve_root(root)
+        path = project_path(slug, root)
+        if path is None:
+            raise KeyError(f"project '{slug}' not found in {root_path}")
+        folder = root_path / TRASH_DIR
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+        target = folder / f"{slug}-{stamp}.json"
+        shutil.move(str(path), target)
+        return target
+
+
+def trashed_projects(root: str | Path | None = None) -> list[Path]:
+    folder = resolve_root(root) / TRASH_DIR
+    return sorted(folder.glob("*.json"), reverse=True) if folder.is_dir() else []
+
+
+def restore_project(slug: str, root: str | Path | None = None) -> Path:
+    """Bring the most recently trashed copy of a project back."""
+    root_path = resolve_root(root)
+    matches = [p for p in trashed_projects(root) if p.name.startswith(f"{slug}-")]
+    if not matches:
+        raise LookupError(f"nothing in the trash for '{slug}'")
+    target = root_path / f"{slug}.json"
+    if target.exists():
+        raise FileExistsError(f"'{slug}' already exists; rename it before restoring")
+    shutil.move(str(matches[0]), target)
+    return target
 
 
 def last_activity(document: dict[str, Any]) -> str:

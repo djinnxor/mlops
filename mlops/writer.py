@@ -4,7 +4,9 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields as dataclasses_fields
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
+import tempfile
 import platform
 import subprocess
 import time
@@ -16,6 +18,13 @@ from .metrics import evaluate
 from .nodes import ARTIFACT_KINDS, DATASET_SPLITS, EXPERIMENT_MODES, EXPERIMENT_STATUSES
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
+
+# The shape of a saved document. Bump this whenever the on-disk format changes
+# in a way older code would misread, and teach `from_dict` how to upgrade.
+#   1 - flat collections: actions / datasets / training_runs / artifacts
+#   2 - the node graph: one `nodes` list, plus the project-level side note
+#   3 - project-level `evaluations`: benchmark reports scoring several models
+SCHEMA_VERSION = 3
 
 
 def _timestamp() -> str:
@@ -292,6 +301,7 @@ class RunLogger:
 @dataclass
 class MLOpsWriter:
     project_name: str
+    schema_version: int = SCHEMA_VERSION
     objective: str = ""
     created_at: str = field(default_factory=_timestamp)
     nodes: list[dict[str, Any]] = field(default_factory=list)
@@ -300,6 +310,9 @@ class MLOpsWriter:
     # the thinking that has no place in the graph yet.
     draft: str = ""
     draft_updated_at: str = ""
+    # Benchmark reports. They score several nodes against each other, so they
+    # belong to the project rather than to any single node.
+    evaluations: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # Folder this project was last saved to/loaded from; enables run autosave.
@@ -409,6 +422,54 @@ class MLOpsWriter:
             entry["data"].update(data)
         entry["updated_at"] = _timestamp()
         return entry
+
+    def delete_node(self, node: str | dict[str, Any]) -> dict[str, Any]:
+        """Remove a node, keeping everything below it attached.
+
+        Its children inherit its parents, so a node deleted from the middle of a
+        chain closes the gap rather than orphaning its descendants. Deleting the
+        root is only allowed when there is nothing left to re-root, or exactly
+        one child to take its place — otherwise the project would end up with
+        several origins and no way to choose between them.
+        """
+        entry = self.get_node(node)
+        node_id = entry["id"]
+        children = self.children(node_id)
+
+        if not entry["parents"] and children:          # this is the root
+            if len(children) > 1:
+                raise ValueError(
+                    f"{node_id} is the root and {len(children)} nodes hang off it — "
+                    "delete or re-parent all but one of them first"
+                )
+        for child in children:
+            inherited = [p for p in entry["parents"] if p != child["id"]]
+            kept = [p for p in child["parents"] if p != node_id]
+            child["parents"] = kept + [p for p in inherited if p not in kept]
+            child["updated_at"] = _timestamp()
+
+        # An experiment must not keep pointing at a dataset that is gone.
+        for other in self.experiments:
+            roles = other["data"].get("dataset_roles", {})
+            if node_id in roles:
+                del roles[node_id]
+
+        self._drop_attachments(entry)
+        self.nodes.remove(entry)
+        return entry
+
+    def _drop_attachments(self, node: dict[str, Any]) -> None:
+        from .store import delete_attachment, project_slug
+
+        for attachment in node.get("attachments", []):
+            if attachment.get("filename"):
+                try:
+                    delete_attachment(
+                        project_slug(self.project_name), node["id"],
+                        attachment["filename"], self._root,
+                    )
+                except (OSError, ValueError):
+                    pass          # a missing file must not block the delete
 
     def _validate_data(self, node_type: str, data: dict[str, Any]) -> None:
         if node_type == "dataset":
@@ -853,6 +914,207 @@ class MLOpsWriter:
         entry["updated_at"] = _timestamp()
         return match
 
+    # ------------------------------------------------------------- comparison
+
+    def compare(self, runs: Sequence[str | dict[str, Any]]) -> dict[str, Any]:
+        """Put experiments side by side: what differed, and what it bought.
+
+        Returns the union of their parameters and metrics, marking which
+        parameters actually differ between the runs (the interesting ones) and
+        which run holds the best value for each metric.
+        """
+        from .utils import metric_is_lower_better
+
+        nodes = [self.get_node(run) for run in runs]
+        wrong = [node["id"] for node in nodes if node["type"] != "experiment"]
+        if wrong:
+            raise ValueError(f"not an experiment: {', '.join(wrong)}")
+        if len(nodes) < 2:
+            raise ValueError("comparing takes at least two experiments")
+
+        def union(key: str) -> list[str]:
+            names: list[str] = []
+            for node in nodes:
+                for name in node["data"].get(key, {}):
+                    if name not in names:
+                        names.append(name)
+            return names
+
+        missing = object()
+        parameters = []
+        for name in union("parameters"):
+            values = {n["id"]: n["data"]["parameters"].get(name, missing) for n in nodes}
+            present = [v for v in values.values() if v is not missing]
+            parameters.append({
+                "name": name,
+                "values": {k: (None if v is missing else v) for k, v in values.items()},
+                "absent": [k for k, v in values.items() if v is missing],
+                # what makes these runs different from each other
+                "differs": len(present) != len(nodes) or len({repr(v) for v in present}) > 1,
+            })
+
+        metrics = []
+        for name in union("metrics"):
+            values = {n["id"]: n["data"]["metrics"].get(name) for n in nodes}
+            scored = {k: v for k, v in values.items() if isinstance(v, (int, float))}
+            lower = metric_is_lower_better(name)
+            best = None
+            if scored:
+                best = (min if lower else max)(scored, key=lambda k: scored[k])
+            metrics.append({
+                "name": name, "values": values, "best": best, "lower_is_better": lower,
+            })
+
+        return {
+            "runs": [
+                {
+                    "id": node["id"], "title": node["title"],
+                    "mode": node["data"].get("mode", ""),
+                    "status": node["data"].get("status", ""),
+                    "duration_seconds": node["data"].get("duration_seconds", 0.0),
+                    "created_at": node["created_at"],
+                }
+                for node in nodes
+            ],
+            "parameters": parameters,
+            "metrics": metrics,
+            "differing": [p["name"] for p in parameters if p["differs"]],
+        }
+
+    # ------------------------------------------------------------ evaluations
+
+    def add_evaluation(
+        self,
+        report: dict[str, Any] | str | Path,
+        name: str | None = None,
+        link: bool = True,
+    ) -> dict[str, Any]:
+        """Store a benchmark report, from a dict or a JSON file on disk.
+
+        Re-importing a report with the same name replaces it, so re-running a
+        benchmark refreshes the table instead of stacking copies.
+        """
+        from . import evaluations as evals
+
+        if isinstance(report, (str, Path)):
+            stored = evals.load(report, name=name)
+        else:
+            stored = evals.normalise(report, name=name)
+        if link:
+            evals.link_models(stored, self.nodes)
+
+        existing = next((e for e in self.evaluations if e["name"] == stored["name"]), None)
+        if existing is not None:
+            # Keep whatever the user linked or typed by hand on the old copy.
+            by_key = {row["key"]: row for row in existing["rows"]}
+            for row in stored["rows"]:
+                previous = by_key.get(row["key"])
+                if previous and previous.get("node") and not row.get("node"):
+                    row["node"] = previous["node"]
+            stored["id"] = existing["id"]
+            self.evaluations[self.evaluations.index(existing)] = stored
+            return stored
+
+        taken = {report["id"] for report in self.evaluations}
+        index = len(self.evaluations) + 1
+        while f"eval-{index:03d}" in taken:
+            index += 1
+        stored["id"] = f"eval-{index:03d}"
+        self.evaluations.append(stored)
+        return stored
+
+    def get_evaluation(self, evaluation: str | dict[str, Any]) -> dict[str, Any]:
+        if isinstance(evaluation, dict):
+            return evaluation
+        found = next((e for e in self.evaluations if e["id"] == evaluation
+                      or e["name"] == evaluation), None)
+        if found is None:
+            raise KeyError(f"evaluation '{evaluation}' not found")
+        return found
+
+    def evaluation_table(self, evaluation: str | dict[str, Any]) -> dict[str, Any]:
+        """The report with per-metric winners and bar positions worked out."""
+        from . import evaluations as evals
+
+        return evals.table(self.get_evaluation(evaluation))
+
+    def set_evaluation_value(
+        self,
+        evaluation: str | dict[str, Any],
+        model: str,
+        metric: str,
+        value: float | None,
+    ) -> dict[str, Any]:
+        """Record one score. ``metric`` is ``group.key``, or just ``key`` when ungrouped."""
+        from . import evaluations as evals
+
+        report = self.get_evaluation(evaluation)
+        slots = {evals.slot_of(column) for column in report["columns"]}
+        if metric not in slots:
+            raise KeyError(f"'{metric}' is not a metric of {report['name']}")
+        row = next((r for r in report["rows"] if r["key"] == model), None)
+        if row is None:
+            raise KeyError(f"'{model}' is not a model in {report['name']}")
+        if value is None:
+            row["scores"].pop(metric, None)
+        else:
+            row["scores"][metric] = float(value)
+        return row
+
+    def add_evaluation_model(
+        self,
+        evaluation: str | dict[str, Any],
+        key: str,
+        label: str | None = None,
+        node: str | None = None,
+        scores: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        """Add a row — another model scored on the same criteria."""
+        report = self.get_evaluation(evaluation)
+        key = str(key).strip()
+        if not key:
+            raise ValueError("a model needs a key")
+        if any(row["key"] == key for row in report["rows"]):
+            raise ValueError(f"'{key}' is already in {report['name']}")
+        if node is not None:
+            self.get_node(node)               # fails loudly if the node is gone
+        row = {"key": key, "label": str(label or key), "node": node,
+               "scores": dict(scores or {}), "meta": {}}
+        report["rows"].append(row)
+        return row
+
+    def add_evaluation_metric(
+        self,
+        evaluation: str | dict[str, Any],
+        key: str,
+        label: str | None = None,
+        higher_is_better: bool | None = None,
+        group: str = "",
+    ) -> dict[str, Any]:
+        """Add a column — another criterion to score against."""
+        from . import evaluations as evals
+        from .utils import metric_is_lower_better
+
+        report = self.get_evaluation(evaluation)
+        key = str(key).strip()
+        if not key:
+            raise ValueError("a metric needs a key")
+        column = {
+            "group": str(group or ""), "key": key,
+            "label": str(label or key.replace("_", " ")),
+            "higher_is_better": (not metric_is_lower_better(key)) if higher_is_better is None
+                                else bool(higher_is_better),
+        }
+        if any(evals.slot_of(c) == evals.slot_of(column) for c in report["columns"]):
+            raise ValueError(f"'{evals.slot_of(column)}' is already a metric of {report['name']}")
+        report["columns"].append(column)
+        return column
+
+    def delete_evaluation(self, evaluation: str | dict[str, Any]) -> dict[str, Any]:
+        report = self.get_evaluation(evaluation)
+        self.evaluations.remove(report)
+        return report
+
     # ---------------------------------------------------------------- utility
 
     def set_draft(self, text: str) -> str:
@@ -885,9 +1147,31 @@ class MLOpsWriter:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "MLOpsWriter":
+        """Load a document, upgrading it from any older schema on the way in.
+
+        A document written by a *newer* version of this package is refused
+        rather than silently mangled: loading it with today's field list would
+        drop whatever that version added, and the next save would write the
+        truncated result back over the original.
+        """
         payload = dict(data)
-        if "nodes" not in payload:
+        stored = payload.get("schema_version")
+        # Documents predate the field in two ways: version 1 had flat
+        # collections, and the first node-graph documents had `nodes` but no
+        # version stamp yet.
+        version = int(stored) if stored is not None else (2 if "nodes" in payload else 1)
+        if version > SCHEMA_VERSION:
+            raise ValueError(
+                f"project '{payload.get('project_name', '?')}' was written by a newer "
+                f"version of mlops (schema {version}, this package understands "
+                f"{SCHEMA_VERSION}) — upgrade mlops rather than saving over it"
+            )
+        if version < 2:
             payload["nodes"] = legacy_to_nodes(payload)
+        if version < 3:
+            payload.setdefault("evaluations", [])
+        payload["schema_version"] = SCHEMA_VERSION
+
         fields = {f.name for f in dataclasses_fields(cls)}
         return cls(**{key: value for key, value in payload.items() if key in fields})
 
@@ -895,7 +1179,30 @@ class MLOpsWriter:
         return asdict(self)
 
     def to_json(self, path: str | Path) -> None:
-        Path(path).write_text(json.dumps(self.as_dict(), indent=2), encoding="utf-8")
+        """Write the document atomically.
+
+        The project file is the only copy of the record, so it is never opened
+        for truncation in place: a crash, a kill, or a full disk part-way
+        through would leave a half-written file and lose everything. Instead the
+        new content goes to a temporary file in the *same* directory — same
+        filesystem, so the rename is atomic — is flushed to disk, and only then
+        replaces the original in one indivisible step. A reader sees either the
+        old document or the new one, never a torn mix.
+        """
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        handle, temporary = tempfile.mkstemp(
+            dir=target.parent, prefix=f".{target.name}.", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+                json.dump(self.as_dict(), stream, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, target)
+        except BaseException:
+            Path(temporary).unlink(missing_ok=True)
+            raise
 
     def _tree_lines(self) -> list[str]:
         """The graph as an indented outline, deepest branch first."""
