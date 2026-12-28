@@ -38,7 +38,7 @@ def docs_root(tmp_path):
 def serve(root, allow_open=True, host="127.0.0.1"):
     handler = partial(DashboardHandler, root=root, allow_open=allow_open)
     httpd = ThreadingHTTPServer((host, 0), handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    threading.Thread(target=httpd.serve_forever, args=(0.02,), daemon=True).start()
     return httpd, f"http://{host}:{httpd.server_address[1]}"
 
 

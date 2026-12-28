@@ -116,8 +116,12 @@ def argv_to_params(args: list[str]) -> dict[str, Any]:
         if not token.startswith("--"):
             index += 1
             continue
-        key = token.lstrip("-").replace("-", "_")
-        if index + 1 < len(args) and not str(args[index + 1]).startswith("--"):
+        name, equals, inline = token.lstrip("-").partition("=")
+        key = name.replace("-", "_")
+        if equals:                 # --lr=2e-5
+            params[key] = _typed(inline)
+            index += 1
+        elif index + 1 < len(args) and not str(args[index + 1]).startswith("--"):
             params[key] = _typed(str(args[index + 1]))
             index += 2
         else:                      # a bare flag
@@ -359,7 +363,14 @@ def import_run_data(
         payload["error"] = run.error
 
     if existing is not None:
-        node = writer.edit_node(existing, title=label, **payload)
+        # W&B refreshes what it knows; results logged here since stay, as does
+        # a title someone chose.
+        for key in ("metrics", "parameters", "environment"):
+            if key in payload:
+                payload[key] = {**existing["data"].get(key, {}), **payload[key]}
+        if status == "completed":
+            payload.setdefault("error", "")
+        node = writer.edit_node(existing, title=title, **payload)
     else:
         node = writer.add_experiment(
             model, parents=parents, mode=resolved_mode, datasets=datasets,
@@ -382,7 +393,7 @@ def import_run_data(
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    from ..store import load_project
+    from ..store import edit_project
 
     parser = argparse.ArgumentParser(description="Import a W&B run into an MLOps project node.")
     parser.add_argument("source", help="local wandb/run-* directory, entity/project/run_id, or a run URL")
@@ -397,13 +408,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="also record runtime / samples_per_second / total_flos counters")
     args = parser.parse_args(argv)
 
-    writer = load_project(args.project, args.root)
-    node = import_run(
-        writer, args.source, [p.strip() for p in args.parents.split(",") if p.strip()],
-        mode=args.mode, title=args.title, include_config=args.include_config,
-        keep_throughput=args.keep_throughput,
-    )
-    writer.save(args.root)
+    run = load(args.source)        # may be a slow download, so before taking the lock
+    with edit_project(args.project, args.root) as writer:
+        node = import_run_data(
+            writer, run, [p.strip() for p in args.parents.split(",") if p.strip()],
+            mode=args.mode, title=args.title, include_config=args.include_config,
+            keep_throughput=args.keep_throughput,
+        )
     print(f"{node['id']}: {node['title']} ({node['data']['status']}, "
           f"{len(node['data']['metrics'])} metrics, {len(node['data']['parameters'])} parameters)")
     return 0

@@ -297,6 +297,7 @@
   <h1>MLOps Tracker</h1>
   <span class="root" id="root-label" title="documents folder"></span>
   <span class="spacer"></span>
+  <a href="/research">Research map</a>
   <button id="refresh" class="quiet">Refresh</button>
 </header>
 <div id="stale" hidden></div>
@@ -324,18 +325,17 @@ const state = {
   comparison: null,
   evalCell: null,          // {report, model, metric} being typed into
   evalForm: null,          // {report, kind: "model" | "metric"}
+  draftText: null,         // the side note as typed so far, until it is saved
   canOpenPaths: false,
 };
 
-const NEEDS_API = 4;
+const NEEDS_API = 6;
 const NODE_TYPES = ["action", "note", "dataset", "experiment", "artifact"];
 const SPLITS = ["raw", "train", "validation", "test", "features", "other"];
 const MODES = ["evaluation", "training", "finetune"];
 const STATUSES = ["running", "completed", "failed"];
 const ARTIFACT_KINDS = ["model", "export", "report", "deployment"];
 const PRIMARY_METRICS = ["cer", "wer", "pr_auc", "roc_auc", "auc", "ndcg", "f1", "accuracy", "recall", "precision"];
-const LOWER_IS_BETTER = ["loss", "error", "err", "cer", "wer", "mae", "mse", "rmse", "mape",
-                         "perplexity", "ppl", "regret", "latency", "drift", "dist", "distance"];
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -393,8 +393,7 @@ function num(value) {
   return value;
 }
 const clip = (text, max) => (String(text).length > max ? String(text).slice(0, max - 1) + "…" : String(text));
-const lowerIsBetter = (name) =>
-  name.toLowerCase().split(/[^a-z0-9]+/).some((token) => LOWER_IS_BETTER.includes(token));
+const lowerIsBetter = (name) => (state.detail?.lower_is_better || []).includes(name);
 
 function refLink(ref) {
   const safe = esc(ref);
@@ -600,7 +599,7 @@ function draftPanel() {
         <label for="draft-text">Side note
           <span class="hint">${doc.draft_updated_at ? `edited ${esc(ago(doc.draft_updated_at))}` : "empty"}</span></label>
         <textarea id="draft-text" name="draft" rows="8"
-          placeholder="Scratch space for this project — anything that is not a node yet.">${esc(doc.draft || "")}</textarea>
+          placeholder="Scratch space for this project — anything that is not a node yet.">${esc(state.draftText ?? doc.draft ?? "")}</textarea>
       </div>
       <div class="form-actions">
         <button type="submit" class="primary">Save note</button>
@@ -752,7 +751,8 @@ function comparisonCard() {
       ${c.runs.map((r) => {
         const value = m.values[r.id];
         if (value === null || value === undefined) return '<td><span class="empty">—</span></td>';
-        return `<td class="${m.best === r.id ? "best" : ""}">${esc(num(value))}</td>`;
+        const best = m.best && value === m.values[m.best];      // ties share it
+        return `<td class="${best ? "best" : ""}">${esc(num(value))}</td>`;
       }).join("")}</tr>`).join("");
 
   return `
@@ -873,7 +873,7 @@ function evaluationsCard(reports) {
         <button data-eval-import="1">Import report</button></div>
       <p class="empty">No benchmark report yet. Import the JSON your evaluation script produced —
         it declares its own metrics, so any benchmark works.</p>
-      <div id="eval-import-host"></div></section>`;
+      <div data-eval-import-host></div></section>`;
   }
   return reports.map((report) => {
     const grouped = report.columns.some((column) => column.group);
@@ -930,7 +930,7 @@ function evaluationsCard(reports) {
         <button data-eval-delete="${esc(report.id)}" class="quiet danger">Delete</button>
       </div>
       ${meta ? `<div class="sub" style="margin-bottom:8px">${esc(meta)}</div>` : ""}
-      <div id="eval-import-host"></div>
+      <div data-eval-import-host></div>
       ${state.evalForm && state.evalForm.report === report.id ? evalForm(report) : ""}
       <div class="scroll"><table>
         <thead>${groupRow}<tr><th>Model</th><th>Node</th><th>Output</th>${header}</tr></thead>
@@ -1177,7 +1177,11 @@ function panelForm(mode, node) {
 function renderPanel() {
   const host = document.getElementById("panel");
   const node = nodeById(state.selected);
-  if (!node) { host.innerHTML = ""; host.hidden = true; return; }
+  if (!node) { host.innerHTML = ""; host.hidden = true; host.dataset.form = ""; return; }
+  // A repaint for some other reason must not wipe a half-filled form.
+  const form = state.mode === "view" ? "" : [state.slug, node.id, state.mode].join("|");
+  if (form && host.dataset.form === form) return;
+  host.dataset.form = form;
   host.hidden = false;
   host.innerHTML = state.mode === "view" ? panelView(node) : panelForm(state.mode, node);
   wirePanel();
@@ -1279,7 +1283,9 @@ function wireMain() {
         await api(`api/projects/${encodeURIComponent(slug)}`, "DELETE");
         location.hash = "";
         await load();
-        toast(`Deleted ${slug} — the file is in the trash folder`);
+        toast(`Deleted ${slug} — the file is in the trash folder`, { label: "Undo", run: async () => {
+          if (await undo(slug)) location.hash = slug;
+        } });
       } catch (failure) { toast(failure.message); }
     };
   });
@@ -1317,18 +1323,22 @@ function wireMain() {
   const input = root.querySelector("[data-eval-input]");
   if (input) {
     input.focus(); input.select();
+    const before = input.value;
+    let settled = false;                 // Enter and Escape also trigger a blur
     const commit = () => {
+      if (settled) return;
       const raw = input.value.trim();
+      if (raw === before) { settled = true; state.evalCell = null; paint(); return; }
+      if (raw !== "" && !Number.isFinite(Number(raw))) { toast("that is not a number"); return; }
+      settled = true;
       if (raw === "") return evalPatch(state.evalCell.report,
         { model: state.evalCell.model, metric: state.evalCell.metric, value: null });
-      const value = Number(raw);
-      if (Number.isNaN(value)) { toast("that is not a number"); return; }
       evalPatch(state.evalCell.report,
-        { model: state.evalCell.model, metric: state.evalCell.metric, value });
+        { model: state.evalCell.model, metric: state.evalCell.metric, value: Number(raw) });
     };
     input.onkeydown = (e) => {
       if (e.key === "Enter") { e.preventDefault(); commit(); }
-      if (e.key === "Escape") { state.evalCell = null; paint(); }
+      if (e.key === "Escape") { settled = true; state.evalCell = null; paint(); }
     };
     input.onblur = commit;
   }
@@ -1373,7 +1383,7 @@ function wireMain() {
 
   root.querySelectorAll("[data-eval-import]").forEach((b) => {
     b.onclick = () => {
-      const host = document.getElementById("eval-import-host");
+      const host = b.closest("section").querySelector("[data-eval-import-host]");
       host.innerHTML = `<form class="inset" id="eval-import-form">
           <div class="field"><label for="ei-file">Benchmark JSON</label>
             <input type="file" id="ei-file" name="file" accept="application/json,.json"></div>
@@ -1383,7 +1393,7 @@ function wireMain() {
             <button type="button" data-import-cancel="1">Cancel</button>
             <span class="error" data-error></span></div>
         </form>`;
-      const form = document.getElementById("eval-import-form");
+      const form = host.querySelector("form");
       form.querySelector("[data-import-cancel]").onclick = () => { host.innerHTML = ""; };
       form.onsubmit = async (event) => {
         event.preventDefault();
@@ -1409,13 +1419,16 @@ function wireMain() {
   if (draftForm) {
     const text = draftForm.elements.draft;
     text.focus(); text.setSelectionRange(text.value.length, text.value.length);
-    root.querySelector("[data-draft-close]").onclick = () => { state.draftOpen = false; paint(); };
+    text.oninput = () => { state.draftText = text.value; };
+    root.querySelector("[data-draft-close]").onclick = () => {
+      state.draftOpen = false; state.draftText = null; paint();
+    };
     text.onkeydown = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") draftForm.requestSubmit(); };
     draftForm.onsubmit = async (event) => {
       event.preventDefault();
       try {
         await api(`api/projects/${encodeURIComponent(state.slug)}`, "PATCH", { draft: text.value });
-        state.draftOpen = false;
+        state.draftOpen = false; state.draftText = null;
         await load();
       } catch (failure) { draftForm.querySelector("[data-error]").textContent = failure.message; }
     };
@@ -1440,13 +1453,15 @@ function wireMain() {
   }
 }
 
-async function undoLast() {
+async function undo(slug) {
   try {
-    await api(`api/projects/${encodeURIComponent(state.slug)}/undo`, "POST", {});
+    await api(`api/projects/${encodeURIComponent(slug)}/undo`, "POST", {});
     await load();
     toast("Reverted the last change");
-  } catch (failure) { toast(failure.message); }
+    return true;
+  } catch (failure) { toast(failure.message); return false; }
 }
+const undoLast = () => undo(state.slug);
 
 async function refreshComparison() {
   if (state.compare.length < 2) { state.comparison = null; return; }
@@ -1554,12 +1569,16 @@ function showStale(serverVersion) {
 }
 
 async function renderDetail(slug) {
-  try { state.detail = await api(`api/projects/${encodeURIComponent(slug)}`); }
+  let detail;
+  try { detail = await api(`api/projects/${encodeURIComponent(slug)}`); }
   catch (failure) {
+    if (slug !== state.slug) return;
     document.getElementById("panel").hidden = true;
     document.getElementById("detail").innerHTML = `<section class="card"><p class="empty">${esc(failure.message)}</p></section>`;
     return;
   }
+  if (slug !== state.slug) return;       // another project was opened meanwhile
+  state.detail = detail;
   if (state.selected && !nodeById(state.selected)) state.selected = null;
   state.compare = state.compare.filter((id) => nodeById(id));
   await refreshComparison();
@@ -1567,7 +1586,13 @@ async function renderDetail(slug) {
 }
 
 async function load() {
-  const payload = await api("api/projects");
+  let payload;
+  try { payload = await api("api/projects"); }
+  catch (failure) {
+    toast(failure instanceof TypeError
+      ? "The dashboard server is not answering. Is python3 -m mlops.web still running?" : failure.message);
+    return;
+  }
   showStale(payload.api_version);
   state.projects = payload.projects;
   state.canOpenPaths = !!payload.can_open_paths;
@@ -1580,6 +1605,7 @@ async function route() {
   const next = slug && state.projects.some((p) => p.slug === slug) ? slug : null;
   if (next !== state.slug) {
     state.selected = null; state.mode = "view"; state.compare = []; state.comparison = null;
+    state.draftOpen = false; state.draftText = null; state.evalCell = null; state.evalForm = null;
   }
   state.slug = next;
   renderList();
