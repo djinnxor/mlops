@@ -460,6 +460,10 @@ load: the earliest action becomes the root, and the lineage that was implied by
 `derived_from` and `run_id` becomes real parent links. The file on disk is
 rewritten in node form the next time you save.
 
+**Research map** in the header opens `/research`: a map of your topic that links each
+paper to the models and methods it used, how it used them, and what changed. It reads
+`research/smolvla-camera.json` inside the docs folder, and does not need any projects.
+
 The page is re-read from disk on every request, but the routes live in the
 running process — so a dashboard newer than the server would otherwise fail with
 a bare "not found". The server reports an API version and the page shows a banner

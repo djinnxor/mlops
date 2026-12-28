@@ -37,6 +37,9 @@ python3 -m pytest -q                 # tests; pytest is the only dev dependency
 - `merge.py`: three-way merge, used when the file changed since it was loaded
 - `evaluations.py`: benchmark reports; `metrics.py` and `utils.py`: scoring
 - `web.py`: server and JSON API; `static/dashboard.html`: the dashboard page
+- `research.py`: checks and loads the research map; `static/research.html`: its page
+  at `/research`. The data is `$MLOPS_DOCS/research/smolvla-camera.json`: every
+  link needs `src`, the table or section of the paper it comes from
 - `integrations/wandb.py`: Weights & Biases import
 
 ## Rules

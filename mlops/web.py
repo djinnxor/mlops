@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .nodes import extract_paths
 from .opener import OpenError, open_in_file_manager
+from .research import load_research, research_path
 from .store import (
     MAX_ATTACHMENT_BYTES,
     ROOT_ENV_VAR,
@@ -49,13 +50,12 @@ STATIC = Path(__file__).parent / "static"
 # To add a page, drop an HTML file in static/ and list it here.
 PAGES = {
     "/": "dashboard.html",
+    "/research": "research.html",
 }
-# Read-only JSON for those pages: URL -> function taking the docs folder.
-DATA_ROUTES: dict[str, Callable[[Path], dict[str, Any]]] = {}
 # A page is re-read from disk on every request, but this module lives in the
 # running process. Bump this whenever routes change so a dashboard newer than
 # the server can say so instead of failing with a bare "not found".
-API_VERSION = 5
+API_VERSION = 6
 MAX_BODY_BYTES = 256 * 1024
 # The project side note is free text, so give it room without being unbounded.
 MAX_DRAFT_CHARS = 64 * 1024
@@ -75,6 +75,22 @@ class ApiError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+def research_data(root: Path) -> dict[str, Any]:
+    try:
+        data = load_research(root=root)
+    except ValueError as error:                    # broken JSON or a dangling link
+        raise ApiError(f"the research map needs fixing: {error}", status=409) from error
+    if data is None:
+        raise ApiError(f"no research map yet; it belongs at {research_path(root=root)}", status=404)
+    return data
+
+
+# Read-only JSON for the pages above: URL -> function taking the docs folder.
+DATA_ROUTES: dict[str, Callable[[Path], dict[str, Any]]] = {
+    "/api/research": research_data,
+}
 
 
 def metric_summary(experiments: list[dict[str, Any]]) -> dict[str, dict[str, float]]:

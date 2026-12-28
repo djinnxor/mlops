@@ -297,6 +297,7 @@
   <h1>MLOps Tracker</h1>
   <span class="root" id="root-label" title="documents folder"></span>
   <span class="spacer"></span>
+  <a href="/research">Research map</a>
   <button id="refresh" class="quiet">Refresh</button>
 </header>
 <div id="stale" hidden></div>
@@ -328,7 +329,7 @@ const state = {
   canOpenPaths: false,
 };
 
-const NEEDS_API = 5;
+const NEEDS_API = 6;
 const NODE_TYPES = ["action", "note", "dataset", "experiment", "artifact"];
 const SPLITS = ["raw", "train", "validation", "test", "features", "other"];
 const MODES = ["evaluation", "training", "finetune"];
