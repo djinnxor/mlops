@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields as dataclasses_fields
-from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -12,10 +11,13 @@ import subprocess
 import time
 from typing import Any, Iterator, Sequence
 from urllib.parse import urlparse
+import warnings
 
 from . import nodes as nodes_mod
 from .metrics import evaluate
 from .nodes import ARTIFACT_KINDS, DATASET_SPLITS, EXPERIMENT_MODES, EXPERIMENT_STATUSES
+from .nodes import timestamp as _timestamp
+from .utils import is_number, metric_is_lower_better
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 
@@ -27,8 +29,27 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 SCHEMA_VERSION = 3
 
 
-def _timestamp() -> str:
-    return datetime.now(timezone.utc).isoformat()
+def _native(value: Any) -> Any:
+    """Turn a NumPy or torch scalar or array into plain Python; pass the rest through."""
+    for method in ("tolist", "item"):              # tolist also covers whole arrays
+        convert = getattr(value, method, None)
+        if callable(convert):
+            return convert()
+    return value
+
+
+def _native_values(values: dict[str, Any] | None) -> dict[str, Any]:
+    return {name: _native(value) for name, value in (values or {}).items()}
+
+
+def _encode(value: Any) -> Any:
+    """Last resort when writing JSON, so an odd value never costs a whole run."""
+    converted = _native(value)
+    if converted is not value:
+        return converted
+    if isinstance(value, (set, frozenset)):
+        return sorted(value, key=str)
+    return str(value)
 
 
 def _git_commit() -> str:
@@ -235,8 +256,7 @@ class RunLogger:
 
     def log_params(self, params: dict[str, Any] | None = None, **kwargs: Any) -> dict[str, Any]:
         """Record hyperparameters, learning rate, or any other run setting."""
-        self.node["data"]["parameters"].update(params or {})
-        self.node["data"]["parameters"].update(kwargs)
+        self.node["data"]["parameters"].update(_native_values({**(params or {}), **kwargs}))
         self._touch()
         return self.node["data"]["parameters"]
 
@@ -251,8 +271,7 @@ class RunLogger:
         Metrics are merged, so results measured later add to what is there
         rather than replacing it.
         """
-        self.node["data"]["metrics"].update(metrics or {})
-        self.node["data"]["metrics"].update(kwargs)
+        self.node["data"]["metrics"].update(_native_values({**(metrics or {}), **kwargs}))
         self._touch()
         return self.node["data"]["metrics"]
 
@@ -317,6 +336,10 @@ class MLOpsWriter:
     def __post_init__(self) -> None:
         # Folder this project was last saved to/loaded from; enables run autosave.
         self._root: str | Path | None = None
+        # The document as last read or written, and where: what a save compares
+        # against to notice changes made by someone else.
+        self._base: dict[str, Any] | None = None
+        self._base_path: Path | None = None
         _repair(self.nodes)
 
     # -------------------------------------------------------------- selectors
@@ -407,19 +430,22 @@ class MLOpsWriter:
         entry = self.get_node(node)
         if title is None and summary is None and parents is None and not data:
             raise ValueError("edit_node needs at least one field to change")
+        # Check everything first, so a refused edit leaves the node untouched.
+        if title is not None and not title.strip():
+            raise ValueError("node title must not be empty")
+        if parents is not None:
+            parents = nodes_mod.validate_parents(
+                self.nodes, nodes_mod.as_list(parents), node_id=entry["id"]
+            )
+        self._validate_data(entry["type"], data)
+
         if title is not None:
-            if not title.strip():
-                raise ValueError("node title must not be empty")
             entry["title"] = title.strip()
         if summary is not None:
             entry["summary"] = summary
         if parents is not None:
-            entry["parents"] = nodes_mod.validate_parents(
-                self.nodes, nodes_mod.as_list(parents), node_id=entry["id"]
-            )
-        if data:
-            self._validate_data(entry["type"], data)
-            entry["data"].update(data)
+            entry["parents"] = parents
+        entry["data"].update(data)
         entry["updated_at"] = _timestamp()
         return entry
 
@@ -453,25 +479,33 @@ class MLOpsWriter:
             roles = other["data"].get("dataset_roles", {})
             if node_id in roles:
                 del roles[node_id]
+        # Ids are reused, so a leftover link would later credit the wrong run.
+        for report in self.evaluations:
+            for row in report["rows"]:
+                if row.get("node") == node_id:
+                    row["node"] = None
 
         self._drop_attachments(entry)
         self.nodes.remove(entry)
         return entry
 
     def _drop_attachments(self, node: dict[str, Any]) -> None:
-        from .store import delete_attachment, project_slug
+        from .store import delete_attachment, slug_for
 
         for attachment in node.get("attachments", []):
             if attachment.get("filename"):
                 try:
                     delete_attachment(
-                        project_slug(self.project_name), node["id"],
+                        slug_for(self.project_name, self._root), node["id"],
                         attachment["filename"], self._root,
                     )
                 except (OSError, ValueError):
                     pass          # a missing file must not block the delete
 
     def _validate_data(self, node_type: str, data: dict[str, Any]) -> None:
+        for key in ("metrics", "parameters", "environment", "dataset_roles"):
+            if key in data and not isinstance(data[key], dict):
+                raise ValueError(f"{key} must be a mapping of names to values")
         if node_type == "dataset":
             if "split" in data and data["split"] not in DATASET_SPLITS:
                 raise ValueError(f"dataset split must be one of {', '.join(DATASET_SPLITS)}")
@@ -675,7 +709,7 @@ class MLOpsWriter:
             mode=mode,
             model_name=model_name,
             architecture=architecture,
-            parameters=dict(parameters or {}),
+            parameters=_native_values(parameters),
             metrics={},
             status=status,
             duration_seconds=0.0,
@@ -723,7 +757,7 @@ class MLOpsWriter:
             model_name, dataset, datasets, parents, mode, architecture,
             parameters, notes, status, title,
         )
-        node["data"]["metrics"] = dict(metrics or {})
+        node["data"]["metrics"] = _native_values(metrics)
         return node
 
     def add_training_run(
@@ -744,7 +778,7 @@ class MLOpsWriter:
             model_name, dataset_name, None, parents, mode, architecture,
             merged, notes, "completed", None,
         )
-        node["data"]["metrics"] = dict(metrics)
+        node["data"]["metrics"] = _native_values(metrics)
         return node
 
     @contextmanager
@@ -774,6 +808,14 @@ class MLOpsWriter:
             model_name, dataset, datasets, parents, mode, architecture,
             parameters, notes, "running", title,
         )
+        saving = autosave or (autosave is None and self._root is not None)
+        if saving:
+            # Recorded as "running" now, so it shows up in the dashboard and
+            # survives a kill or a crash that never reaches the lines below.
+            try:
+                self.save(self._root)
+            except OSError as error:
+                warnings.warn(f"could not record the start of {node['id']}: {error}", stacklevel=3)
         started = time.perf_counter()
         try:
             yield RunLogger(self, node)
@@ -786,7 +828,13 @@ class MLOpsWriter:
         finally:
             node["updated_at"] = _timestamp()
             node["data"]["duration_seconds"] = round(time.perf_counter() - started, 3)
-            if autosave or (autosave is None and self._root is not None):
+            if not any(item is node for item in self.nodes):
+                # Deleted from the dashboard mid-run; the result is still wanted.
+                if nodes_mod.find(self.nodes, node["id"]) is not None:
+                    node["id"] = nodes_mod.next_node_id("experiment", self.nodes)
+                self.nodes.append(node)
+                _repair(self.nodes)
+            if saving:
                 self.save(self._root)
 
     # -------------------------------------------------------------- artifacts
@@ -851,8 +899,11 @@ class MLOpsWriter:
 
     def attach_link(self, node: str | dict[str, Any], url: str, label: str = "") -> dict[str, Any]:
         """Attach a hyperlink (paper, dashboard, model card) to a node."""
-        if not urlparse(url).scheme:
+        scheme = urlparse(url.strip()).scheme.lower()
+        if not scheme:
             raise ValueError("link attachment must be a URL with a scheme")
+        if scheme in {"javascript", "data", "vbscript"}:      # would run when clicked
+            raise ValueError(f"'{scheme}:' links cannot be attached")
         return self._attach(node, {"type": "link", "label": label or url, "href": url})
 
     def attach_path(self, node: str | dict[str, Any], path: str | Path, label: str = "") -> dict[str, Any]:
@@ -870,16 +921,16 @@ class MLOpsWriter:
         root: str | Path | None = None,
     ) -> dict[str, Any]:
         """Copy a picture, PDF or other file into the docs folder and attach it."""
-        from .store import project_slug, store_attachment
+        from .store import slug_for, store_attachment
 
         entry = self.get_node(node)
         source = Path(source_path).expanduser()
         if not source.is_file():
             raise FileNotFoundError(f"no file at {source}")
         data = source.read_bytes()
+        root = root if root is not None else self._root
         stored = store_attachment(
-            project_slug(self.project_name), entry["id"], source.name, data,
-            root if root is not None else self._root,
+            slug_for(self.project_name, root), entry["id"], source.name, data, root,
         )
         return self.attach_stored(entry, stored.name, len(data), label or source.name)
 
@@ -900,8 +951,8 @@ class MLOpsWriter:
         })
 
     def remove_attachment(self, node: str | dict[str, Any], attachment_id: str) -> dict[str, Any]:
-        """Detach a file or link; stored copies are deleted from the docs folder."""
-        from .store import delete_attachment, project_slug
+        """Detach a file or link; stored copies move to the trash."""
+        from .store import delete_attachment, slug_for
 
         entry = self.get_node(node)
         attachments = entry.get("attachments", [])
@@ -909,7 +960,7 @@ class MLOpsWriter:
         if match is None:
             raise KeyError(f"attachment '{attachment_id}' not found on {entry['id']}")
         if match.get("filename"):
-            delete_attachment(project_slug(self.project_name), entry["id"], match["filename"], self._root)
+            delete_attachment(slug_for(self.project_name, self._root), entry["id"], match["filename"], self._root)
         attachments.remove(match)
         entry["updated_at"] = _timestamp()
         return match
@@ -923,8 +974,6 @@ class MLOpsWriter:
         parameters actually differ between the runs (the interesting ones) and
         which run holds the best value for each metric.
         """
-        from .utils import metric_is_lower_better
-
         nodes = [self.get_node(run) for run in runs]
         wrong = [node["id"] for node in nodes if node["type"] != "experiment"]
         if wrong:
@@ -943,7 +992,7 @@ class MLOpsWriter:
         missing = object()
         parameters = []
         for name in union("parameters"):
-            values = {n["id"]: n["data"]["parameters"].get(name, missing) for n in nodes}
+            values = {n["id"]: n["data"].get("parameters", {}).get(name, missing) for n in nodes}
             present = [v for v in values.values() if v is not missing]
             parameters.append({
                 "name": name,
@@ -955,8 +1004,8 @@ class MLOpsWriter:
 
         metrics = []
         for name in union("metrics"):
-            values = {n["id"]: n["data"]["metrics"].get(name) for n in nodes}
-            scored = {k: v for k, v in values.items() if isinstance(v, (int, float))}
+            values = {n["id"]: n["data"].get("metrics", {}).get(name) for n in nodes}
+            scored = {k: v for k, v in values.items() if is_number(v)}
             lower = metric_is_lower_better(name)
             best = None
             if scored:
@@ -1000,17 +1049,14 @@ class MLOpsWriter:
             stored = evals.load(report, name=name)
         else:
             stored = evals.normalise(report, name=name)
-        if link:
-            evals.link_models(stored, self.nodes)
 
         existing = next((e for e in self.evaluations if e["name"] == stored["name"]), None)
         if existing is not None:
-            # Keep whatever the user linked or typed by hand on the old copy.
-            by_key = {row["key"]: row for row in existing["rows"]}
-            for row in stored["rows"]:
-                previous = by_key.get(row["key"])
-                if previous and previous.get("node") and not row.get("node"):
-                    row["node"] = previous["node"]
+            # Before guessing links: one set by hand outranks a guess.
+            evals.carry_over(existing, stored)
+        if link:
+            evals.link_models(stored, self.nodes)
+        if existing is not None:
             stored["id"] = existing["id"]
             self.evaluations[self.evaluations.index(existing)] = stored
             return stored
@@ -1058,6 +1104,8 @@ class MLOpsWriter:
         if value is None:
             row["scores"].pop(metric, None)
         else:
+            if not is_number(value):
+                raise ValueError(f"the score for '{metric}' must be a finite number")
             row["scores"][metric] = float(value)
         return row
 
@@ -1078,8 +1126,11 @@ class MLOpsWriter:
             raise ValueError(f"'{key}' is already in {report['name']}")
         if node is not None:
             self.get_node(node)               # fails loudly if the node is gone
+        bad = [name for name, value in (scores or {}).items() if not is_number(value)]
+        if bad:
+            raise ValueError(f"scores must be finite numbers: {', '.join(bad)}")
         row = {"key": key, "label": str(label or key), "node": node,
-               "scores": dict(scores or {}), "meta": {}}
+               "scores": dict(scores or {}), "meta": {}, "manual": True}
         report["rows"].append(row)
         return row
 
@@ -1093,7 +1144,6 @@ class MLOpsWriter:
     ) -> dict[str, Any]:
         """Add a column — another criterion to score against."""
         from . import evaluations as evals
-        from .utils import metric_is_lower_better
 
         report = self.get_evaluation(evaluation)
         key = str(key).strip()
@@ -1104,6 +1154,7 @@ class MLOpsWriter:
             "label": str(label or key.replace("_", " ")),
             "higher_is_better": (not metric_is_lower_better(key)) if higher_is_better is None
                                 else bool(higher_is_better),
+            "manual": True,
         }
         if any(evals.slot_of(c) == evals.slot_of(column) for c in report["columns"]):
             raise ValueError(f"'{evals.slot_of(column)}' is already a metric of {report['name']}")
@@ -1178,6 +1229,36 @@ class MLOpsWriter:
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
+    def to_text(self) -> str:
+        """The document exactly as it is written to disk."""
+        return json.dumps(self.as_dict(), indent=2, default=_encode)
+
+    def plain(self) -> dict[str, Any]:
+        """The document as it reads back from disk: only JSON types."""
+        return json.loads(self.to_text())
+
+    def _remember(self, path: Path) -> None:
+        """Note that this copy and the file at ``path`` now agree."""
+        self._base = self.plain()
+        self._base_path = path.resolve()
+
+    def _adopt(self, document: dict[str, Any], renamed: dict[str, str]) -> None:
+        """Take over a merged document, keeping node objects others hold on to.
+
+        A :class:`RunLogger` writes into its node's dict, so nodes are updated in
+        place instead of being swapped for new ones.
+        """
+        live = {renamed.get(node["id"], node["id"]): node for node in self.nodes}
+        merged = []
+        for node in document["nodes"]:
+            target = live.get(node["id"], {})
+            target.clear()
+            target.update(node)
+            merged.append(target)
+        self.nodes[:] = _repair(merged)
+        for name in ("objective", "utilities", "draft", "draft_updated_at", "evaluations"):
+            setattr(self, name, document[name])
+
     def to_json(self, path: str | Path) -> None:
         """Write the document atomically.
 
@@ -1196,7 +1277,7 @@ class MLOpsWriter:
         )
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
-                json.dump(self.as_dict(), stream, indent=2)
+                json.dump(self.as_dict(), stream, indent=2, default=_encode)
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, target)

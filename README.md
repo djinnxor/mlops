@@ -134,11 +134,11 @@ with writer.run("lightgbm", "train", architecture="gbdt, 64 leaves") as run:
   learning rates and any other setting land in the run's `parameters`.
 - **Metrics** — `log_metrics` records what you measured. `log_evaluation(y_true,
   y_pred)` derives accuracy, precision, recall and f1 for you (binary by default,
-  macro-averaged for multiclass; use `prefix="val_"` to namespace them).
+  macro-averaged for multiclass, with F1 as the mean of the per-class F1 scores; use `prefix="val_"` to namespace them).
 - **Status** — a run that raises is stored as `failed` with the exception message
   and the exception is re-raised, so failed experiments are documented too.
-- **Autosave** — once a project has been saved once, finished runs persist
-  automatically. Pass `autosave=False` to opt out, or `autosave=True` to force it.
+- **Autosave** — once a project has been saved once, a run is stored as `running`
+  when it starts and updated when it ends, so one that is killed still leaves a trace. Pass `autosave=False` to opt out, or `autosave=True` to force it.
 
 `writer.add_training_run(...)` still works for recording a run you already have
 metrics for. Note that both paths store settings under the run's `parameters`
@@ -281,10 +281,19 @@ directory*, is flushed to disk, and only then replaces the original with
 previous document untouched instead of a half-written one. A reader always sees
 one complete version or the other, never a torn mix.
 
-**Writers take a lock.** A training script autosaving while you edit in the
-dashboard used to be two processes each loading, changing, and writing back the
-whole file — whichever finished second silently erased the other's change. Every
-save now holds an exclusive `flock` for the whole load-change-write cycle:
+**Simultaneous edits are merged.** A training script can hold a project in memory
+for hours while you edit the same project in the dashboard. When the script
+saves, it compares its copy with the file and with the version both started from,
+and keeps the changes from each side. Only when both changed the *same field* does
+the one saving last win. If both created, say, `exp-004`, the one saving last gets
+the next free id, so use `run.run_id` or `node["id"]` rather than a typed-in id.
+
+This applies to a writer that came from `load_project` or has already saved.
+`MLOpsWriter("name")` starts a *new* document: saving it over an existing project
+of that name replaces the contents (the old version stays in `.history/`).
+
+**Writers take a lock.** Every save holds an exclusive lock, against other
+processes and other threads. To hold it for a whole load-change-write cycle:
 
 ```python
 from mlops.store import edit_project
@@ -295,7 +304,7 @@ with edit_project("granite-docling") as writer:   # locked for the whole block
 
 The lock lives in its own file (`.locks/`), because replacing the document on
 every save swaps its inode and would drop a lock held on it. It is re-entrant
-within a process, so a helper that locks can safely be called from a handler
+within a thread, so a helper that locks can safely be called from a handler
 that already did.
 
 **Every save keeps the previous version.** The last 25 are kept under
@@ -307,7 +316,9 @@ undo_project("granite-docling")      # and undo is itself undoable
 ```
 
 **Deleting moves things aside rather than destroying them.** Deleting a project
-moves its file to `.trash/`, recoverable with `restore_project`. Deleting a node
+moves its file and undo history to `.trash/`, recoverable with `restore_project`
+or the dashboard's Undo. Removed attachments go to `.trash/` too, so undo brings
+the files back; empty that folder yourself to reclaim the space. Deleting a node
 re-attaches its children to its parents, so removing something from the middle of
 a chain closes the gap instead of orphaning everything below it; the dashboard
 offers an Undo straight after.

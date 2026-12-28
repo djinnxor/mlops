@@ -12,12 +12,15 @@ import base64
 import binascii
 import ipaddress
 import json
+import math
 import mimetypes
 from contextlib import nullcontext
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import sys
 import threading
+import traceback
 from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -29,28 +32,39 @@ from .store import (
     attachment_path,
     create_project,
     delete_project,
-    get_project,
     list_projects,
     load_project,
     project_lock,
-    project_slug,
+    project_path,
     resolve_root,
+    slug_for,
     store_attachment,
     summarize_project,
     undo_project,
 )
-from .utils import summarize_metrics
+from .utils import is_number, metric_is_lower_better, summarize_metrics
 
-DASHBOARD = Path(__file__).parent / "static" / "dashboard.html"
-# The page is re-read from disk on every request, but this module lives in the
+STATIC = Path(__file__).parent / "static"
+# Every page of the dashboard: its URL and the file in static/ that serves it.
+# To add a page, drop an HTML file in static/ and list it here.
+PAGES = {
+    "/": "dashboard.html",
+}
+# Read-only JSON for those pages: URL -> function taking the docs folder.
+DATA_ROUTES: dict[str, Callable[[Path], dict[str, Any]]] = {}
+# A page is re-read from disk on every request, but this module lives in the
 # running process. Bump this whenever routes change so a dashboard newer than
 # the server can say so instead of failing with a bare "not found".
-API_VERSION = 4
+API_VERSION = 5
 MAX_BODY_BYTES = 256 * 1024
 # The project side note is free text, so give it room without being unbounded.
 MAX_DRAFT_CHARS = 64 * 1024
 # Uploads are base64 in a JSON body, which costs about a third on top.
 MAX_UPLOAD_BODY_BYTES = MAX_ATTACHMENT_BYTES * 4 // 3 + 64 * 1024
+# POST routes that carry whole files: attachments and benchmark reports.
+UPLOAD_ROUTES = ("/attachments", "/evaluations")
+# Attachments a browser would run as a page, with access to this dashboard.
+ACTIVE_CONTENT = {"text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml"}
 
 # One writer at a time: the dashboard is threaded and mutations rewrite whole files.
 _WRITE_LOCK = threading.Lock()
@@ -68,28 +82,42 @@ def metric_summary(experiments: list[dict[str, Any]]) -> dict[str, dict[str, flo
     runs = [node["data"] for node in experiments]
     names: list[str] = []
     for run in runs:
-        for name in run.get("metrics", {}):
-            if name not in names:
+        for name, value in run.get("metrics", {}).items():
+            if name not in names and is_number(value):
                 names.append(name)
     return {name: summarize_metrics(runs, name) for name in names}
 
 
 def project_detail(slug: str, root: str | Path | None = None) -> dict[str, Any] | None:
-    document = get_project(slug, root)
-    if document is None:
+    try:
+        writer = load_project(slug, root)
+    except KeyError:
         return None
-    writer = load_project(slug, root)
+    document = writer.as_dict()
+    metrics = metric_summary(writer.experiments)
     return {
-        "summary": summarize_project(slug, writer.as_dict()),
-        "document": writer.as_dict(),
+        "summary": summarize_project(slug, document),
+        "document": document,
         "graph": writer.graph(),
-        "metric_summary": metric_summary(writer.experiments),
+        "metric_summary": metrics,
+        "lower_is_better": [name for name in metrics if metric_is_lower_better(name)],
         "evaluations": [writer.evaluation_table(report["id"]) for report in writer.evaluations],
         "paths": {
             node["id"]: extract_paths(node.get("summary", ""), node.get("title", ""))
             for node in writer.nodes
         },
     }
+
+
+def json_safe(value: Any) -> Any:
+    """Spell out NaN and infinity, which Python writes but no browser can parse."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
+    if isinstance(value, dict):
+        return {key: json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(item) for item in value]
+    return value
 
 
 def is_loopback(host: str) -> bool:
@@ -117,9 +145,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ routing
 
     def do_GET(self) -> None:  # noqa: N802 - http.server API
+        try:
+            self._check_host()
+            self._route_get()
+        except ApiError as error:
+            self._send_json({"error": error.message}, status=error.status)
+        except ConnectionError:                    # the browser went away mid-answer
+            self.close_connection = True
+        except Exception as error:                 # noqa: BLE001 - answer, never hang up
+            self._send_failure(error)
+
+    def _route_get(self) -> None:
         path = self._path()
-        if path == "/":
-            self._send_html()
+        if path in PAGES:
+            self._send_html(PAGES[path])
+        elif path in DATA_ROUTES:
+            self._send_json(DATA_ROUTES[path](self.root))
         elif path == "/api/projects":
             self._send_json({
                 "root": str(self.root.resolve()),
@@ -133,7 +174,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send_compare(path[len("/api/projects/"):-len("/compare")])
         elif path.startswith("/api/projects/"):
             slug = path[len("/api/projects/"):]
-            detail = project_detail(slug, self.root) if "/" not in slug else None
+            try:
+                detail = project_detail(slug, self.root) if "/" not in slug else None
+            except ValueError as error:            # written by a newer version
+                raise ApiError(str(error), status=409) from error
             if detail is None:
                 self._send_json({"error": f"project '{slug}' not found"}, status=404)
             else:
@@ -142,7 +186,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "not found"}, status=404)
 
     def do_POST(self) -> None:  # noqa: N802 - http.server API
-        self._mutate(self._route_post, large=self._path().endswith("/attachments"))
+        self._mutate(self._route_post, large=self._path().endswith(UPLOAD_ROUTES))
 
     def do_PATCH(self) -> None:  # noqa: N802 - http.server API
         self._mutate(self._route_patch)
@@ -209,7 +253,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             raise ApiError(str(error), status=409) from error
         except ValueError as error:
             raise ApiError(str(error)) from error
-        return {"slug": project_slug(writer.project_name), "project_name": writer.project_name}
+        return {"slug": slug_for(writer.project_name, self.root), "project_name": writer.project_name}
 
     def _edit_project(self, slug: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Project-level fields that are not part of the node graph."""
@@ -263,12 +307,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 writer.set_evaluation_value(evaluation, str(payload["model"]),
                                             str(payload["metric"]), value)
             elif payload.get("add_model"):
-                entry = payload["add_model"]
+                entry = self._object(payload["add_model"], "add_model")
                 writer.add_evaluation_model(
                     evaluation, str(entry.get("key", "")), entry.get("label"),
                     entry.get("node"), entry.get("scores"))
             elif payload.get("add_metric"):
-                entry = payload["add_metric"]
+                entry = self._object(payload["add_metric"], "add_metric")
                 writer.add_evaluation_metric(
                     evaluation, str(entry.get("key", "")), entry.get("label"),
                     entry.get("higher_is_better"), str(entry.get("group", "")))
@@ -400,6 +444,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             raise ApiError("data must be an object")
         if not fields and not data:
             raise ApiError("nothing to change")
+        misplaced = {"node", "title", "summary", "parents"} & set(data)
+        if misplaced:
+            raise ApiError(f"{', '.join(sorted(misplaced))} must not be inside data")
         with self._reporting():
             node = writer.edit_node(node_id, **fields, **data)
         writer.save(self.root)
@@ -468,11 +515,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         host = self.server.server_address[0] if self.server else ""
         return bool(self.allow_open) and is_loopback(str(host))
 
+    @staticmethod
+    def _object(value: Any, name: str) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise ApiError(f"{name} must be an object")
+        return value
+
     def _load(self, slug: str) -> Any:
         try:
             return load_project(slug, self.root)
         except KeyError as error:
             raise ApiError(f"project '{slug}' not found", status=404) from error
+        except ValueError as error:                # written by a newer version
+            raise ApiError(str(error), status=409) from error
 
     # ------------------------------------------------------------------ plumbing
 
@@ -501,10 +556,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
         """Lock the project this request touches, so no other process can
         interleave its own load-change-save with ours."""
         parts = self._segments(self._path())
-        return project_lock(parts[0], self.root) if parts else nullcontext()
+        known = parts and project_path(parts[0], self.root) is not None
+        return project_lock(parts[0], self.root) if known else nullcontext()
 
     def _mutate(self, route: Callable[..., dict[str, Any]], body: bool = True, large: bool = False) -> None:
+        # Set until the body has been read: bytes left on a kept-alive connection
+        # would be taken for the start of the next request.
+        self._unread = (self.headers.get("Content-Length") or "0") != "0"
         try:
+            self._check_host()
             self._check_origin()
             payload = self._read_json(large=large) if body else {}
             with _WRITE_LOCK, self._locked():
@@ -513,8 +573,24 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send_json({"error": str(error)}, status=409)
         except ApiError as error:
             self._send_json({"error": error.message}, status=error.status)
+        except Exception as error:                 # noqa: BLE001 - answer, never hang up
+            self._send_failure(error)
         else:
             self._send_json(result, status=200)
+
+    def _send_failure(self, error: Exception) -> None:
+        traceback.print_exc(file=sys.stderr)
+        self._send_json({"error": f"{type(error).__name__}: {error}"}, status=500)
+
+    def _check_host(self) -> None:
+        """On a localhost bind, answer only to localhost names.
+
+        Otherwise a website could point its own domain at 127.0.0.1 and read or
+        edit your projects through the browser.
+        """
+        host = urlparse(f"//{self.headers.get('Host') or ''}").hostname or ""
+        if is_loopback(str(self.server.server_address[0])) and not is_loopback(host):
+            raise ApiError("this dashboard only answers on localhost", status=403)
 
     def _check_origin(self) -> None:
         """Reject cross-site writes; a browser sends Origin on every POST/PATCH."""
@@ -530,10 +606,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             raise ApiError("invalid Content-Length") from None
+        if length < 0:
+            raise ApiError("invalid Content-Length")
         if length > (MAX_UPLOAD_BODY_BYTES if large else MAX_BODY_BYTES):
             raise ApiError("request body too large", status=413)
+        body = self.rfile.read(length)
+        self._unread = False
         try:
-            payload = json.loads(self.rfile.read(length) or b"{}")
+            payload = json.loads(body or b"{}")
         except (json.JSONDecodeError, UnicodeDecodeError):
             raise ApiError("body must be valid JSON") from None
         if not isinstance(payload, dict):
@@ -544,8 +624,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         wanted = parse_qs(urlparse(self.path).query).get("runs", [""])[0]
         ids = [part.strip() for part in wanted.split(",") if part.strip()]
         try:
-            writer = load_project(slug, self.root)
-            self._send_json(writer.compare(ids))
+            self._send_json(self._load(slug).compare(ids))
         except KeyError as error:
             self._send_json({"error": str(error).strip("\"'")}, status=404)
         except ValueError as error:
@@ -564,16 +643,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         content_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         self._respond(target.read_bytes(), content_type, inline=target.name)
 
-    def _send_html(self) -> None:
+    def _send_html(self, name: str) -> None:
         try:
-            body = DASHBOARD.read_bytes()
+            body = (STATIC / name).read_bytes()
         except OSError:
-            self._send_json({"error": "dashboard template missing"}, status=500)
+            self._send_json({"error": f"page {name} is missing"}, status=500)
             return
         self._respond(body, "text/html; charset=utf-8")
 
     def _send_json(self, payload: dict[str, Any], status: int = 200) -> None:
-        body = json.dumps(payload, indent=2).encode("utf-8")
+        body = json.dumps(json_safe(payload)).encode("utf-8")
         self._respond(body, "application/json; charset=utf-8", status=status)
 
     def _respond(self, body: bytes, content_type: str, status: int = 200, inline: str = "") -> None:
@@ -581,8 +660,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if getattr(self, "_unread", False):
+            self.send_header("Connection", "close")    # also ends the connection here
+            self._unread = False
         if inline:
             self.send_header("Content-Disposition", f'inline; filename="{inline}"')
+            if content_type in ACTIVE_CONTENT:
+                self.send_header("Content-Security-Policy", "sandbox")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)

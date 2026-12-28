@@ -69,12 +69,27 @@ def _documents(root: str | Path | None) -> list[tuple[Path, dict[str, Any]]]:
     return documents
 
 
+def _document(slug: str, root: str | Path | None) -> tuple[Path, dict[str, Any]] | None:
+    """The one file backing ``slug``, without reading every other project."""
+    root_path = resolve_root(root)
+    name = f"{slug}.json"
+    # Listing the folder keeps the match exact on case-insensitive filesystems
+    # and means a slug can never reach outside the folder.
+    if not root_path.is_dir() or name not in os.listdir(root_path):
+        return None
+    data = _read(root_path / name)
+    return None if data is None else (root_path / name, data)
+
+
 def _target_path(root: Path, project_name: str) -> Path:
     """Reuse the file already holding this project, else claim a free slug."""
+    slug = project_slug(project_name)
+    likely = _document(slug, root)
+    if likely is not None and likely[1].get("project_name") == project_name:
+        return likely[0]
     for path, data in _documents(root):
         if data.get("project_name") == project_name:
             return path
-    slug = project_slug(project_name)
     candidate = root / f"{slug}.json"
     counter = 2
     while candidate.exists():
@@ -83,52 +98,39 @@ def _target_path(root: Path, project_name: str) -> Path:
     return candidate
 
 
+def slug_for(project_name: str, root: str | Path | None = None) -> str:
+    """The slug a project is stored under, which is not always its plain slug:
+    "a b" and "a-b" both reduce to ``a-b``, so the second is kept as ``a-b-2``."""
+    return _target_path(resolve_root(root), project_name).stem
+
+
 # ----------------------------------------------------------------- locking
 
-# flock is per file descriptor, not per process: opening the lock file a second
-# time inside code that already holds it would block against ourselves. Public
-# helpers lock on their own *and* get called from handlers that already did, so
-# the lock has to be re-entrant within a process.
-_HELD: dict[str, int] = {}
+class _Lock:
+    """In-process state of one project's lock."""
+
+    def __init__(self) -> None:
+        self.thread_lock = threading.RLock()       # flock does not separate threads
+        self.users = 0
+        self.depth = 0
+        self.handle: Any = None
+
+
+# flock is per file descriptor: opening the lock file a second time inside code
+# that already holds it would block against ourselves. Public helpers lock on
+# their own *and* get called from handlers that already did, so the lock is
+# re-entrant within a thread, while other threads and processes wait.
+_HELD: dict[str, _Lock] = {}
 _HELD_GUARD = threading.Lock()
 
 
-@contextmanager
-def project_lock(slug: str, root: str | Path | None = None, timeout: float = 15.0) -> Iterator[None]:
-    """Hold an exclusive lock on one project for the whole read-modify-write.
-
-    Saving rewrites the entire document, so two writers — a training script
-    autosaving while the dashboard saves an edit — would otherwise each load,
-    change their own copy, and write it back, losing whichever finished first.
-    The lock lives in its own file because :meth:`MLOpsWriter.to_json` replaces
-    the document inode on every save, which would drop a lock held on it.
-    """
-    if fcntl is None:                              # pragma: no cover - non-POSIX
-        yield
-        return
-    folder = resolve_root(root) / LOCK_DIR
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{safe_filename(slug)}.lock"
-
-    key = str(path.resolve())
-    with _HELD_GUARD:
-        depth = _HELD.get(key, 0)
-        _HELD[key] = depth + 1
-    if depth:                                      # this process already holds it
-        try:
-            yield
-        finally:
-            with _HELD_GUARD:
-                _HELD[key] -= 1
-        return
-
+def _flock(path: Path, slug: str, deadline: float, timeout: float) -> Any:
     handle = open(path, "w", encoding="utf-8")
-    deadline = time.monotonic() + timeout
     try:
         while True:
             try:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
+                return handle
             except OSError:
                 if time.monotonic() >= deadline:
                     raise TimeoutError(
@@ -136,16 +138,51 @@ def project_lock(slug: str, root: str | Path | None = None, timeout: float = 15.
                         f"over {timeout:g}s"
                     ) from None
                 time.sleep(0.05)
-        yield
+    except BaseException:
+        handle.close()
+        raise
+
+
+@contextmanager
+def project_lock(slug: str, root: str | Path | None = None, timeout: float = 15.0) -> Iterator[None]:
+    """Hold an exclusive lock on one project for the whole read-modify-write.
+
+    Saving rewrites the entire document, so two writers must not interleave.
+    The lock lives in its own file because :meth:`MLOpsWriter.to_json` replaces
+    the document inode on every save, which would drop a lock held on it.
+    """
+    folder = resolve_root(root) / LOCK_DIR
+    path = folder / f"{safe_filename(slug)}.lock"
+    folder.mkdir(parents=True, exist_ok=True)
+    key = str(path.resolve())
+    deadline = time.monotonic() + timeout
+
+    with _HELD_GUARD:
+        lock = _HELD.setdefault(key, _Lock())
+        lock.users += 1
+    try:
+        if not lock.thread_lock.acquire(timeout=max(timeout, 0)):
+            raise TimeoutError(
+                f"another thread has been writing project '{slug}' for over {timeout:g}s"
+            )
+        try:
+            if lock.depth == 0 and fcntl is not None:
+                lock.handle = _flock(path, slug, deadline, timeout)
+            lock.depth += 1
+            try:
+                yield
+            finally:
+                lock.depth -= 1
+                if lock.depth == 0 and lock.handle is not None:
+                    lock.handle.close()            # closing releases the flock
+                    lock.handle = None
+        finally:
+            lock.thread_lock.release()
     finally:
         with _HELD_GUARD:
-            _HELD[key] -= 1
-            if _HELD[key] <= 0:
+            lock.users -= 1
+            if lock.users == 0:
                 del _HELD[key]
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-        finally:
-            handle.close()
 
 
 @contextmanager
@@ -163,27 +200,82 @@ def edit_project(slug: str, root: str | Path | None = None) -> Iterator["MLOpsWr
 
 # ------------------------------------------------------------------- saving
 
-def _snapshot(path: Path, root: Path, slug: str) -> None:
+def _stamp() -> str:
+    """A UTC time that sorts correctly as text, even within one second."""
+    now = time.time_ns()
+    seconds = time.strftime("%Y%m%d-%H%M%S", time.gmtime(now // 10**9))
+    return f"{seconds}-{now % 10**9:09d}"
+
+
+def _snapshot(path: Path, root: Path, slug: str) -> Path | None:
     """Keep the document's previous contents so the change can be undone."""
     if not path.is_file():
-        return
+        return None
     folder = root / HISTORY_DIR / safe_filename(slug)
     folder.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
-    target = folder / f"{stamp}-{int(time.monotonic() * 1000) % 100000}.json"
+    target = folder / f"{_stamp()}.json"
     shutil.copy2(path, target)
-    for stale in sorted(folder.glob("*.json"))[:-HISTORY_DEPTH]:
+    return target
+
+
+def _prune(root: Path, slug: str) -> None:
+    for stale in history(slug, root)[:-HISTORY_DEPTH]:
         stale.unlink(missing_ok=True)
 
 
+def _absorb(writer: "MLOpsWriter", path: Path, root: Path) -> None:
+    """Fold in whatever reached the file since this writer last read it."""
+    from .merge import merge_documents, same
+    from .writer import MLOpsWriter
+
+    stored = _read(path)
+    if stored is None:
+        return
+    # Also refuses a document written by a newer version of this package.
+    theirs = MLOpsWriter.from_dict(stored).plain()
+    if writer._base is None or writer._base_path != path.resolve() or same(theirs, writer._base):
+        return
+    merged, renamed = merge_documents(writer._base, writer.plain(), theirs)
+    writer._adopt(merged, renamed)
+    for old, new in renamed.items():
+        node = writer.get_node(new)
+        for attachment in node["attachments"]:
+            source = attachment.get("filename") and attachment_path(
+                path.stem, old, attachment["filename"], root)
+            if source:
+                attachment["filename"] = store_attachment(
+                    path.stem, new, source.name, source.read_bytes(), root).name
+
+
 def save_project(writer: "MLOpsWriter", root: str | Path | None = None) -> Path:
-    """Persist a writer as JSON under ``root`` so the web dashboard can read it."""
+    """Persist a writer as JSON under ``root`` so the web dashboard can read it.
+
+    Changes another process saved in the meantime are merged, not overwritten.
+    """
     root_path = resolve_root(root)
     root_path.mkdir(parents=True, exist_ok=True)
-    path = _target_path(root_path, writer.project_name)
-    _snapshot(path, root_path, path.stem)
-    writer.to_json(path)
-    return path
+    while True:
+        path = _target_path(root_path, writer.project_name)
+        with project_lock(path.stem, root_path):
+            if _target_path(root_path, writer.project_name) != path:
+                continue                           # someone claimed that slug first
+            _absorb(writer, path, root_path)
+            if not path.exists():
+                # Leftovers of a deleted project must not become our undo history.
+                _set_history_aside(path.stem, root_path, f"{path.stem}-{_stamp()}")
+            elif path.read_text(encoding="utf-8") == writer.to_text():
+                writer._remember(path)
+                return path                        # nothing changed, so nothing to undo
+            snapshot = _snapshot(path, root_path, path.stem)
+            try:
+                writer.to_json(path)
+            except BaseException:
+                if snapshot is not None:
+                    snapshot.unlink(missing_ok=True)
+                raise
+            _prune(root_path, path.stem)
+            writer._remember(path)
+            return path
 
 
 # --------------------------------------------------------- undo and deletion
@@ -198,24 +290,37 @@ def undo_project(slug: str, root: str | Path | None = None) -> "MLOpsWriter":
     """Restore the project to how it looked before the last save.
 
     The current contents are snapshotted first, so an undo is itself undoable.
+    Right after :func:`delete_project`, it brings the project back.
     """
     from .writer import MLOpsWriter
 
     with project_lock(slug, root):
         root_path = resolve_root(root)
+        current = project_path(slug, root)
+        if current is None and _trashed_copies(slug, root):
+            restore_project(slug, root)
+            return load_project(slug, root)
         versions = history(slug, root)
         if not versions:
             raise LookupError(f"no earlier version of '{slug}' to go back to")
         previous = versions[-1]
-        current = project_path(slug, root)
         restored = MLOpsWriter.from_dict(json.loads(previous.read_text(encoding="utf-8")))
-        if current is not None:
-            _snapshot(current, root_path, slug)
-        previous.unlink(missing_ok=True)
         target = current if current is not None else root_path / f"{slug}.json"
+        _snapshot(target, root_path, slug)
         restored.to_json(target)
+        previous.unlink(missing_ok=True)
+        _prune(root_path, slug)
+        _recover_attachments(restored, slug, root_path)
         restored._root = root_path
+        restored._remember(target)
         return restored
+
+
+def _set_history_aside(slug: str, root: Path, name: str) -> None:
+    folder = root / HISTORY_DIR / safe_filename(slug)
+    if folder.is_dir():
+        (root / TRASH_DIR).mkdir(parents=True, exist_ok=True)
+        shutil.move(str(folder), root / TRASH_DIR / f"{name}.history")
 
 
 def delete_project(slug: str, root: str | Path | None = None) -> Path:
@@ -227,9 +332,9 @@ def delete_project(slug: str, root: str | Path | None = None) -> Path:
             raise KeyError(f"project '{slug}' not found in {root_path}")
         folder = root_path / TRASH_DIR
         folder.mkdir(parents=True, exist_ok=True)
-        stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
-        target = folder / f"{slug}-{stamp}.json"
+        target = folder / f"{slug}-{_stamp()}.json"
         shutil.move(str(path), target)
+        _set_history_aside(slug, root_path, target.stem)
         return target
 
 
@@ -238,17 +343,29 @@ def trashed_projects(root: str | Path | None = None) -> list[Path]:
     return sorted(folder.glob("*.json"), reverse=True) if folder.is_dir() else []
 
 
+def _trashed_copies(slug: str, root: str | Path | None) -> list[Path]:
+    # Matching the whole name keeps "foo" from claiming "foo-bar".
+    pattern = re.compile(rf"{re.escape(slug)}-\d{{8}}-\d{{6}}(-\d{{9}})?")
+    return [path for path in trashed_projects(root) if pattern.fullmatch(path.stem)]
+
+
 def restore_project(slug: str, root: str | Path | None = None) -> Path:
     """Bring the most recently trashed copy of a project back."""
-    root_path = resolve_root(root)
-    matches = [p for p in trashed_projects(root) if p.name.startswith(f"{slug}-")]
-    if not matches:
-        raise LookupError(f"nothing in the trash for '{slug}'")
-    target = root_path / f"{slug}.json"
-    if target.exists():
-        raise FileExistsError(f"'{slug}' already exists; rename it before restoring")
-    shutil.move(str(matches[0]), target)
-    return target
+    with project_lock(slug, root):
+        root_path = resolve_root(root)
+        matches = _trashed_copies(slug, root)
+        if not matches:
+            raise LookupError(f"nothing in the trash for '{slug}'")
+        target = root_path / f"{slug}.json"
+        if target.exists():
+            raise FileExistsError(f"'{slug}' already exists; rename it before restoring")
+        shutil.move(str(matches[0]), target)
+        kept = root_path / TRASH_DIR / f"{matches[0].stem}.history"
+        folder = root_path / HISTORY_DIR / safe_filename(slug)
+        if kept.is_dir() and not folder.exists():
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(kept), folder)
+        return target
 
 
 def last_activity(document: dict[str, Any]) -> str:
@@ -292,28 +409,41 @@ def summarize_project(slug: str, document: dict[str, Any]) -> dict[str, Any]:
 
 def list_projects(root: str | Path | None = None) -> list[dict[str, Any]]:
     """Summaries of every saved project, most recently active first."""
-    summaries = [summarize_project(path.stem, data) for path, data in _documents(root)]
+    from .nodes import counts_by_type
+
+    summaries = []
+    for path, data in _documents(root):
+        try:
+            summaries.append(summarize_project(path.stem, data))
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            # One damaged file must not hide every other project.
+            summaries.append({
+                "slug": path.stem, "project_name": str(data.get("project_name") or path.stem),
+                "objective": f"this file cannot be read: {type(error).__name__}: {error}",
+                "created_at": "", "last_activity": "",
+                "counts": {**counts_by_type([]), "nodes": 0},
+            })
     summaries.sort(key=lambda item: (item["last_activity"], item["project_name"]), reverse=True)
     return summaries
 
 
 def get_project(slug: str, root: str | Path | None = None) -> dict[str, Any] | None:
     """Full document for one slug, or ``None`` when it is not stored under ``root``."""
-    for path, data in _documents(root):
-        if path.stem == slug:
-            return data
-    return None
+    found = _document(slug, root)
+    return found[1] if found else None
 
 
 def load_project(slug: str, root: str | Path | None = None) -> "MLOpsWriter":
     """Rehydrate a saved project into a writer so tracking can continue."""
     from .writer import MLOpsWriter
 
-    document = get_project(slug, root)
-    if document is None:
+    found = _document(slug, root)
+    if found is None:
         raise KeyError(f"project '{slug}' not found in {resolve_root(root)}")
+    path, document = found
     writer = MLOpsWriter.from_dict(document)
     writer._root = resolve_root(root)
+    writer._remember(path)
     return writer
 
 
@@ -328,22 +458,21 @@ def create_project(
     """
     from .writer import MLOpsWriter
 
-    if not project_name.strip():
+    project_name = project_name.strip()
+    if not project_name:
         raise ValueError("project name must not be empty")
     for _, data in _documents(root):
         if data.get("project_name") == project_name:
             raise FileExistsError(f"project '{project_name}' already exists")
-    writer = MLOpsWriter(project_name=project_name.strip(), objective=objective.strip())
+    writer = MLOpsWriter(project_name=project_name, objective=objective.strip())
     writer.save(root)
     return writer
 
 
 def project_path(slug: str, root: str | Path | None = None) -> Path | None:
     """Path of the file backing ``slug``, or ``None`` when it is not stored."""
-    for path, _ in _documents(root):
-        if path.stem == slug:
-            return path
-    return None
+    found = _document(slug, root)
+    return found[0] if found else None
 
 
 # ------------------------------------------------------------------ attachments
@@ -367,6 +496,25 @@ def attachment_dir(slug: str, node_id: str, root: str | Path | None = None) -> P
     return resolve_root(root) / ATTACHMENTS_DIR / safe_filename(slug) / safe_filename(node_id)
 
 
+def _attachment_trash(slug: str, node_id: str, root: str | Path | None) -> Path:
+    return (resolve_root(root) / TRASH_DIR / ATTACHMENTS_DIR
+            / safe_filename(slug) / safe_filename(node_id))
+
+
+def _recover_attachments(writer: "MLOpsWriter", slug: str, root: Path) -> None:
+    """Put back the files an undone change had removed."""
+    for node in writer.nodes:
+        for attachment in node["attachments"]:
+            name = attachment.get("filename")
+            if not name:
+                continue
+            trashed = _attachment_trash(slug, node["id"], root) / name
+            live = attachment_dir(slug, node["id"], root) / name
+            if trashed.is_file() and not live.exists():
+                live.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(trashed), live)
+
+
 def store_attachment(
     slug: str,
     node_id: str,
@@ -383,7 +531,9 @@ def store_attachment(
     target = folder / name
     stem, suffix = Path(name).stem, Path(name).suffix
     counter = 2
-    while target.exists():
+    # Names in the trash stay reserved, so an undo can put those files back.
+    trash = _attachment_trash(slug, node_id, root)
+    while target.exists() or (trash / target.name).exists():
         target = folder / f"{stem}-{counter}{suffix}"
         counter += 1
     target.write_bytes(data)
@@ -413,8 +563,11 @@ def delete_attachment(
     filename: str,
     root: str | Path | None = None,
 ) -> bool:
+    """Move a stored file to the trash, so undoing the change can restore it."""
     target = attachment_path(slug, node_id, filename, root)
     if target is None:
         return False
-    target.unlink()
+    trash = _attachment_trash(slug, node_id, root)
+    trash.mkdir(parents=True, exist_ok=True)
+    os.replace(target, trash / target.name)
     return True

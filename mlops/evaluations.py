@@ -19,20 +19,21 @@ top level (a labels file, a page count) is kept as metadata and shown as-is.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
 from typing import Any
 
-from .utils import metric_is_lower_better
+from .nodes import timestamp as _timestamp
+from .utils import is_number, metric_is_lower_better
 
 # Top-level keys that mean something specific; everything else becomes metadata.
 RESERVED = {"schema", "generated_at", "metrics", "models", "name"}
 
 
-def _timestamp() -> str:
-    return datetime.now(timezone.utc).isoformat()
+def slot_of(column: dict[str, Any]) -> str:
+    """The key a column's scores are stored under."""
+    return f"{column['group']}.{column['key']}" if column["group"] else column["key"]
 
 
 def _is_group(value: Any) -> bool:
@@ -74,14 +75,14 @@ def read_scores(model: dict[str, Any], columns: list[dict[str, Any]]) -> dict[st
     """Pull one model's scores out, whether they are nested by group or flat."""
     scores: dict[str, Any] = {}
     for column in columns:
-        slot = f"{column['group']}.{column['key']}" if column["group"] else column["key"]
+        slot = slot_of(column)
         nested = model.get(column["group"]) if column["group"] else None
         value = None
         if isinstance(nested, dict) and column["key"] in nested:
             value = nested[column["key"]]
         elif column["key"] in model:
             value = model[column["key"]]
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if is_number(value):
             scores[slot] = value
     return scores
 
@@ -102,7 +103,7 @@ def normalise(
     if not isinstance(models, dict) or not models:
         raise ValueError("the report lists no models")
 
-    known = {f"{c['group']}.{c['key']}" if c["group"] else c["key"] for c in columns}
+    known = {name for column in columns for name in (slot_of(column), column["key"])}
     groups = {column["group"] for column in columns}
 
     rows = []
@@ -136,8 +137,21 @@ def load(path: str | Path, name: str | None = None) -> dict[str, Any]:
     return normalise(raw, name=name, source=str(target))
 
 
-def slot_of(column: dict[str, Any]) -> str:
-    return f"{column['group']}.{column['key']}" if column["group"] else column["key"]
+def carry_over(previous: dict[str, Any], report: dict[str, Any]) -> None:
+    """Keep what was linked or added by hand when a report is imported again."""
+    slots = {slot_of(column) for column in report["columns"]}
+    added = [c for c in previous["columns"] if c.get("manual") and slot_of(c) not in slots]
+    report["columns"] += added
+    old_rows = {row["key"]: row for row in previous["rows"]}
+    for row in report["rows"]:
+        old = old_rows.pop(row["key"], None)
+        if old is None:
+            continue
+        row["node"] = old.get("node")
+        for slot in map(slot_of, added):
+            if slot in old["scores"]:
+                row["scores"][slot] = old["scores"][slot]
+    report["rows"] += [row for row in old_rows.values() if row.get("manual")]
 
 
 def link_models(report: dict[str, Any], nodes: list[dict[str, Any]]) -> int:
@@ -173,7 +187,7 @@ def link_models(report: dict[str, Any], nodes: list[dict[str, Any]]) -> int:
 
 
 def table(report: dict[str, Any]) -> dict[str, Any]:
-    """Add the per-metric comparison: which model won, and how each one sits.
+    """Add the per-metric comparison: which models won, and how each one sits.
 
     ``share`` places a value between the column's worst (0) and best (1) in the
     direction that metric points, so a bar can be drawn without the dashboard
@@ -181,17 +195,17 @@ def table(report: dict[str, Any]) -> dict[str, Any]:
     """
     columns = report["columns"]
     rows = []
-    best_by_slot: dict[str, str] = {}
+    best_by_slot: dict[str, float] = {}
     spread: dict[str, tuple[float, float]] = {}
 
     for column in columns:
         slot = slot_of(column)
-        values = {r["key"]: r["scores"][slot] for r in report["rows"] if slot in r["scores"]}
+        values = [r["scores"][slot] for r in report["rows"] if is_number(r["scores"].get(slot))]
         if not values:
             continue
         pick = max if column["higher_is_better"] else min
-        best_by_slot[slot] = pick(values, key=lambda k: values[k])
-        spread[slot] = (min(values.values()), max(values.values()))
+        best_by_slot[slot] = pick(values)
+        spread[slot] = (min(values), max(values))
 
     for row in report["rows"]:
         cells = []
@@ -199,7 +213,7 @@ def table(report: dict[str, Any]) -> dict[str, Any]:
             slot = slot_of(column)
             value = row["scores"].get(slot)
             share = None
-            if value is not None and slot in spread:
+            if is_number(value):
                 low, high = spread[slot]
                 if high == low:
                     share = 1.0
@@ -209,7 +223,7 @@ def table(report: dict[str, Any]) -> dict[str, Any]:
             cells.append({
                 "slot": slot,
                 "value": value,
-                "best": best_by_slot.get(slot) == row["key"] and value is not None,
+                "best": is_number(value) and value == best_by_slot[slot],   # ties share it
                 "share": share,
             })
         cells_won = sum(1 for cell in cells if cell["best"])

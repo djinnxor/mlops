@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from statistics import mean
 from typing import Any
@@ -11,13 +12,19 @@ LOWER_IS_BETTER = {
 }
 
 
+def is_number(value: Any) -> bool:
+    """Whether a value can be ranked and averaged: not text, a flag, NaN or infinity."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def metric_is_lower_better(metric_name: str) -> bool:
     """Whether a smaller value of this metric is the better result."""
     return any(token in LOWER_IS_BETTER for token in re.split(r"[^a-z0-9]+", metric_name.lower()))
 
 
 def summarize_metrics(training_runs: list[dict[str, Any]], metric_name: str) -> dict[str, float]:
-    values = [run["metrics"][metric_name] for run in training_runs if metric_name in run.get("metrics", {})]
+    recorded = [run.get("metrics", {}).get(metric_name) for run in training_runs]
+    values = [value for value in recorded if is_number(value)]
     if not values:
         return {"count": 0.0, "best": 0.0, "average": 0.0}
     best = min(values) if metric_is_lower_better(metric_name) else max(values)

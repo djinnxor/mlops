@@ -33,7 +33,9 @@ def _commands(target: Path, is_file: bool) -> list[list[str]]:
     folder = str(target.parent if is_file else target)
 
     if sys.platform == "darwin":
-        return [["open", "-R", str(target)] if is_file else ["open", folder]]
+        # An app or other bundle is a folder that "open" would launch, so reveal it.
+        reveal = is_file or bool(target.suffix)
+        return [["open", "-R", str(target)] if reveal else ["open", folder]]
     if sys.platform.startswith("win"):
         return [["explorer", f"/select,{target}"] if is_file else ["explorer", folder]]
 
